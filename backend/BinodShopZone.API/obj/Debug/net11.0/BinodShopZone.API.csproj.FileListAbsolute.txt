@@ -45,3 +45,6 @@ E:\2026 programming\November 2026\Eommerce site\Ecommerce Site\ecommerce-app\bac
 E:\2026 programming\November 2026\Eommerce site\Ecommerce Site\ecommerce-app\backend\BinodShopZone.API\obj\Debug\net11.0\BinodShopZone.API.pdb
 E:\2026 programming\November 2026\Eommerce site\Ecommerce Site\ecommerce-app\backend\BinodShopZone.API\obj\Debug\net11.0\BinodShopZone.API.genruntimeconfig.cache
 E:\2026 programming\November 2026\Eommerce site\Ecommerce Site\ecommerce-app\backend\BinodShopZone.API\obj\Debug\net11.0\ref\BinodShopZone.API.dll
+E:\2026 programming\November 2026\Eommerce site\Ecommerce Site\ecommerce-app\backend\BinodShopZone.API\bin\Debug\net11.0\Swashbuckle.AspNetCore.Swagger.dll
+E:\2026 programming\November 2026\Eommerce site\Ecommerce Site\ecommerce-app\backend\BinodShopZone.API\bin\Debug\net11.0\Swashbuckle.AspNetCore.SwaggerGen.dll
+E:\2026 programming\November 2026\Eommerce site\Ecommerce Site\ecommerce-app\backend\BinodShopZone.API\bin\Debug\net11.0\Swashbuckle.AspNetCore.SwaggerUI.dll
