@@ -1,0 +1,11 @@
+@BinodShopZone.API_HostAddress = http://localhost:5252
+
+GET {{BinodShopZone.API_HostAddress}}/openapi/v1.json
+Accept: application/json
+
+###
+
+GET {{BinodShopZone.API_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
