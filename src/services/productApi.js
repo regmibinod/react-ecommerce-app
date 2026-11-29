@@ -12,19 +12,36 @@ const API_URL = "https://fakestoreapi.com";
 export const getProducts = async () => {
   // Check whether the catalogue has previously been initialised.
   if (hasStoredProducts()) {
-    return getStoredProducts();
+    const storedProducts = getStoredProducts();
+
+    // Add a default stock quantity to older products that don't have stock.
+    const productsWithStock = storedProducts.map((product) => ({
+      ...product,
+      stock: product.stock ?? 10,
+    }));
+
+    // Save the updated catalogue while preserving existing product information.
+    saveStoredProducts(productsWithStock);
+
+    return productsWithStock;
   }
 
   // Fetch the initial catalogue when no saved catalogue exists.
   const response = await axios.get(`${API_URL}/products`);
 
-  // Save the initial products for future requests.
-  saveStoredProducts(response.data);
+  // Give each newly fetched product an initial stock quantity of 10.
+  const productsWithStock = response.data.map((product) => ({
+    ...product,
+    stock: 10,
+  }));
 
-  return response.data;
+  // Save the initial catalogue for future requests.
+  saveStoredProducts(productsWithStock);
+
+  return productsWithStock;
 };
 
-// Retrieve a single product using its ID.
+// Retrieve a single product using its ID from the local catalogue.
 export const getProductById = async (id) => {
   const products = await getProducts();
 

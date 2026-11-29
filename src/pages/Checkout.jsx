@@ -1,4 +1,3 @@
-
 import { useState, useContext } from "react";
 import { useNavigate, Link } from "react-router-dom";
 
@@ -20,6 +19,10 @@ function Checkout() {
     country: "",
   });
 
+  // Track checkout errors and order submission status.
+  const [error, setError] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
   // Access cart information and the function to clear the cart.
   const { cart, clearCart } = useContext(CartContext);
 
@@ -40,42 +43,61 @@ function Checkout() {
   const handleSubmit = (event) => {
     event.preventDefault();
 
-    // Prevent customers from placing an order with an empty cart.
-    if (cart.length === 0) {
+    // Prevent multiple submissions.
+    if (isSubmitting) {
       return;
     }
 
-    // Calculate the order subtotal.
-    const subtotal = cart.reduce((acc, item) => {
-      return acc + item.price * item.quantity;
-    }, 0);
+    setError("");
 
-    // Calculate shipping and the final order total.
-    const shippingCost = 20;
-    const total = subtotal + shippingCost;
+    // Prevent customers from placing an order with an empty cart.
+    if (cart.length === 0) {
+      setError("Your cart is empty. Please add products before checkout.");
+      return;
+    }
 
-    // Create an order containing customer and product information.
-    const order = {
-      id: `ORD-${Date.now()}`,
-      customer: { ...customer },
-      items: [...cart],
-      subtotal,
-      shippingCost,
-      total,
-      status: "Processing",
-      orderDate: new Date().toISOString(),
-    };
+    setIsSubmitting(true);
 
-    // Save the order using our reusable storage service.
-    saveOrder(order);
+    try {
+      // Calculate the order subtotal.
+      const subtotal = cart.reduce((acc, item) => {
+        return acc + item.price * item.quantity;
+      }, 0);
 
-    // Clear the cart after successfully creating the order.
-    clearCart();
+      // Calculate shipping and the final order total.
+      const shippingCost = 20;
+      const total = subtotal + shippingCost;
 
-    // Navigate to the confirmation page with the order information.
-    navigate("/orderconfirmation", {
-      state: { order },
-    });
+      // Create an order containing customer and product information.
+      const order = {
+        id: `ORD-${Date.now()}`,
+        customer: { ...customer },
+        items: [...cart],
+        subtotal,
+        shippingCost,
+        total,
+        status: "Processing",
+        orderDate: new Date().toISOString(),
+      };
+
+      // Validate stock, deduct inventory and save the order.
+      saveOrder(order);
+
+      // Clear the cart only after successful order placement.
+      clearCart();
+
+      // Navigate to the confirmation page.
+      navigate("/orderconfirmation", {
+        state: { order },
+      });
+    } catch (error) {
+      // Display a helpful message if checkout fails.
+      setError(
+        error.message || "Unable to place your order. Please try again.",
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   // Redirect customers to the products page if their cart is empty.
@@ -104,6 +126,13 @@ function Checkout() {
       <p className="checkout-description">
         Complete your information below to place your order.
       </p>
+
+      {/* Display checkout errors when stock validation or saving fails. */}
+      {error && (
+        <div className="checkout-error" role="alert">
+          {error}
+        </div>
+      )}
 
       <form onSubmit={handleSubmit}>
         {/* Customer contact information */}
@@ -228,8 +257,12 @@ function Checkout() {
           </div>
         </section>
 
-        <button type="submit" className="checkout-submit-button">
-          Place Order
+        <button
+          type="submit"
+          className="checkout-submit-button"
+          disabled={isSubmitting}
+        >
+          {isSubmitting ? "Placing Order..." : "Place Order"}
         </button>
       </form>
 

@@ -1,8 +1,6 @@
 import { useEffect, useState } from "react";
 import "../styles/adminproducts.css";
-import {
-  getProducts,
-} from "../services/productApi";
+import { getProducts } from "../services/productApi";
 
 import {
   addProduct,
@@ -26,13 +24,14 @@ function AdminProducts() {
   const [showForm, setShowForm] = useState(false);
   const [editingProduct, setEditingProduct] = useState(null);
 
-  // Store product form information.
+  // Store product information, including available stock.
   const [formData, setFormData] = useState({
     title: "",
     price: "",
     description: "",
     category: "",
     image: "",
+    stock: "10",
   });
 
   // Store form validation and action messages.
@@ -89,6 +88,7 @@ function AdminProducts() {
       description: "",
       category: "",
       image: "",
+      stock: "10",
     });
 
     setFormError("");
@@ -106,6 +106,7 @@ function AdminProducts() {
       description: product.description,
       category: product.category,
       image: product.image,
+      stock: String(product.stock ?? 10),
     });
 
     setFormError("");
@@ -121,8 +122,9 @@ function AdminProducts() {
     setSuccessMessage("");
 
     const price = Number(formData.price);
+    const stock = Number(formData.stock);
 
-    // Validate required product information.
+    // Validate required product information and stock quantity.
     if (
       !formData.title.trim() ||
       !formData.description.trim() ||
@@ -130,9 +132,14 @@ function AdminProducts() {
       !formData.image.trim() ||
       formData.price.trim() === "" ||
       !Number.isFinite(price) ||
-      price < 0
+      price < 0 ||
+      formData.stock.trim() === "" ||
+      !Number.isInteger(stock) ||
+      stock < 0
     ) {
-      setFormError("Please enter valid information in every field.");
+      setFormError(
+        "Please enter valid product information and a whole-number stock quantity.",
+      );
       return;
     }
 
@@ -143,6 +150,7 @@ function AdminProducts() {
           ...editingProduct,
           ...formData,
           price,
+          stock,
         };
 
         const updatedProducts = updateProduct(updatedProduct);
@@ -155,6 +163,7 @@ function AdminProducts() {
           id: generateProductId(),
           ...formData,
           price,
+          stock,
           rating: {
             rate: 0,
             count: 0,
@@ -319,6 +328,21 @@ function AdminProducts() {
               />
             </div>
 
+            {/* Manage available product stock. */}
+            <div>
+              <label htmlFor="stock">Stock Quantity</label>
+              <input
+                id="stock"
+                type="number"
+                name="stock"
+                min="0"
+                step="1"
+                value={formData.stock}
+                onChange={handleChange}
+                required
+              />
+            </div>
+
             <div>
               <label htmlFor="description">Description</label>
               <textarea
@@ -382,6 +406,7 @@ function AdminProducts() {
                   <th>Product</th>
                   <th>Category</th>
                   <th>Price</th>
+                  <th>Stock</th>
                   <th>Actions</th>
                 </tr>
               </thead>
@@ -405,6 +430,23 @@ function AdminProducts() {
                         style: "currency",
                         currency: "NZD",
                       }).format(product.price)}
+                    </td>
+
+                    {/* Display stock status. */}
+                    <td>
+                      {product.stock === 0 ? (
+                        <span className="stock-out">
+                          Out of stock
+                        </span>
+                      ) : product.stock <= 5 ? (
+                        <span className="stock-low">
+                          Low stock ({product.stock})
+                        </span>
+                      ) : (
+                        <span className="stock-available">
+                          {product.stock} available
+                        </span>
+                      )}
                     </td>
 
                     <td>

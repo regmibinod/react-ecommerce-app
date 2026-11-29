@@ -432,3 +432,22 @@ transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
     font-size: 1.6rem;
   }
 }
+
+
+/* Display checkout validation errors clearly. */
+.checkout-error {
+  padding: 14px 18px;
+  margin-bottom: 20px;
+  color: #b42318;
+  background-color: #fef3f2;
+  border: 1px solid #fecdca;
+  border-radius: 8px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+/* Prevent interaction while an order is being submitted. */
+.checkout-submit-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}

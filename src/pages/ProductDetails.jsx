@@ -41,9 +41,16 @@ function ProductDetails() {
     fetchProduct();
   }, [id]);
 
-  // Increase the selected quantity.
+  // Get the available stock quantity.
+  const stock = product?.stock ?? 10;
+
+  // Determine whether the product is available.
+  const isOutOfStock = stock === 0;
+  const isLowStock = stock > 0 && stock <= 5;
+
+  // Increase quantity without exceeding available stock.
   const increaseQuantity = () => {
-    setQuantity((previous) => previous + 1);
+    setQuantity((previous) => Math.min(stock, previous + 1));
   };
 
   // Prevent the quantity from going below one.
@@ -53,6 +60,10 @@ function ProductDetails() {
 
   // Add the selected quantity to the shopping cart.
   const handleAddToCart = () => {
+    if (!product || isOutOfStock || quantity > stock) {
+      return;
+    }
+
     for (let i = 0; i < quantity; i++) {
       addToCart(product);
     }
@@ -110,6 +121,21 @@ function ProductDetails() {
 
           <p className="pd-description">{product.description}</p>
 
+          {/* Display available inventory. */}
+          <div className="pd-stock">
+            {isOutOfStock ? (
+              <span className="stock-out">Out of Stock</span>
+            ) : isLowStock ? (
+              <span className="stock-low">
+                Only {stock} units left!
+              </span>
+            ) : (
+              <span className="stock-available">
+                In Stock ({stock} available)
+              </span>
+            )}
+          </div>
+
           {/* Quantity selection */}
           <div className="pd-quantity-section">
             <span className="pd-quantity-label">Quantity:</span>
@@ -118,7 +144,7 @@ function ProductDetails() {
               <button
                 type="button"
                 onClick={decreaseQuantity}
-                disabled={quantity === 1}
+                disabled={quantity === 1 || isOutOfStock}
                 aria-label="Decrease quantity"
               >
                 −
@@ -129,6 +155,7 @@ function ProductDetails() {
               <button
                 type="button"
                 onClick={increaseQuantity}
+                disabled={isOutOfStock || quantity >= stock}
                 aria-label="Increase quantity"
               >
                 +
@@ -142,8 +169,9 @@ function ProductDetails() {
               type="button"
               className="cart-btn"
               onClick={handleAddToCart}
+              disabled={isOutOfStock}
             >
-              🛒 Add to Cart
+              {isOutOfStock ? "Out of Stock" : "🛒 Add to Cart"}
             </button>
 
             <Link to="/products" className="pd-back-btn">

@@ -17,6 +17,13 @@ function ProductCard({ product }) {
   const rating = product.rating?.rate;
   const reviewCount = product.rating?.count;
 
+  // Get the available stock quantity.
+  const stock = product.stock ?? 10;
+
+  // Determine the product's stock availability.
+  const isOutOfStock = stock === 0;
+  const isLowStock = stock > 0 && stock <= 5;
+
   return (
     <article className="product-card">
       <div className="product-image-wrapper">
@@ -46,9 +53,7 @@ function ProductCard({ product }) {
       </div>
 
       <div className="product-content">
-        <span className="product-category">
-          {product.category}
-        </span>
+        <span className="product-category">{product.category}</span>
 
         <Link
           to={`/products/${product.id}`}
@@ -68,9 +73,18 @@ function ProductCard({ product }) {
           </div>
         )}
 
-        <p className="product-description">
-          {product.description}
-        </p>
+        <p className="product-description">{product.description}</p>
+
+        {/* Display current inventory availability. */}
+        <div className="product-stock">
+          {isOutOfStock ? (
+            <span className="stock-out">Out of Stock</span>
+          ) : isLowStock ? (
+            <span className="stock-low">Only {stock} left!</span>
+          ) : (
+            <span className="stock-available">In Stock</span>
+          )}
+        </div>
 
         <div className="product-footer">
           <span className="product-price">
@@ -81,9 +95,10 @@ function ProductCard({ product }) {
             type="button"
             className="cart-btn"
             onClick={() => addToCart(product)}
+            disabled={isOutOfStock}
             aria-label={`Add ${product.title} to cart`}
           >
-            🛒 Add to Cart
+            {isOutOfStock ? "Out of Stock" : "🛒 Add to Cart"}
           </button>
         </div>
       </div>

@@ -3,67 +3,91 @@ import { createContext, useState, useEffect } from "react";
 export const CartContext = createContext();
 
 export function CartProvider({ children }) {
-
-  // Retrieve the previously saved cart from locan storage
-  // If no saved cart exists , initialize with an empty array
+  // Retrieve the previously saved cart from LocalStorage.
+  // If no saved cart exists, initialise with an empty array.
   const [cart, setCart] = useState(() => {
     const savedCart = localStorage.getItem("cart");
     return savedCart ? JSON.parse(savedCart) : [];
   });
 
   // Automatically save cart data whenever the cart state changes.
-
   useEffect(() => {
     localStorage.setItem("cart", JSON.stringify(cart));
   }, [cart]);
 
-
-
-  //  adding product to cart function
-
+  // Add a product to the cart without exceeding available stock.
   const addToCart = (product) => {
-    setCart((prevCartItem) => {
-      const isProductExist = prevCartItem.some(
-        (item) => item.id === product.id,
+    setCart((previousCart) => {
+      const existingProduct = previousCart.find(
+        (item) => String(item.id) === String(product.id),
       );
-      if (isProductExist) {
-        return prevCartItem.map((item) =>
-          item.id === product.id
+
+      // Get the available stock quantity.
+      const stock = product.stock ?? 10;
+
+      // Prevent adding products when they are out of stock.
+      if (stock <= 0) {
+        return previousCart;
+      }
+
+      // Check whether the product already exists in the cart.
+      if (existingProduct) {
+        // Prevent the cart quantity from exceeding available stock.
+        if (existingProduct.quantity >= stock) {
+          return previousCart;
+        }
+
+        return previousCart.map((item) =>
+          String(item.id) === String(product.id)
             ? { ...item, quantity: item.quantity + 1 }
             : item,
         );
       }
-      return [...prevCartItem, { ...product, quantity: 1 }];
+
+      // Add a new product with an initial quantity of one.
+      return [...previousCart, { ...product, quantity: 1 }];
     });
   };
-  // end of function adding product to cart function
 
-  // start of function remove from the cart
+  // Remove a product from the cart.
   const removeFromCart = (productID) => {
-    setCart((prevCart) => {
-      return prevCart.filter((item) => item.id !== productID);
-    });
-  };
-  // end of function remove from the cart
-
-  // Start of add increase quantity functionality
-
-  const increaseQuantity = (productID) => {
-    setCart((prevCart) =>
-      prevCart.map((item) =>
-        item.id === productID ? { ...item, quantity: item.quantity + 1 } : item,
+    setCart((previousCart) =>
+      previousCart.filter(
+        (item) => String(item.id) !== String(productID),
       ),
     );
   };
 
-  // End of add increase quantity functionality
+  // Increase product quantity without exceeding available stock.
+  const increaseQuantity = (productID) => {
+    setCart((previousCart) =>
+      previousCart.map((item) => {
+        if (String(item.id) !== String(productID)) {
+          return item;
+        }
 
-  //   Start of function decrement of the cart
+        const stock = item.stock ?? 10;
+
+        // Stop increasing when the available stock limit is reached.
+        if (item.quantity >= stock) {
+          return item;
+        }
+
+        return {
+          ...item,
+          quantity: item.quantity + 1,
+        };
+      }),
+    );
+  };
+
+  // Decrease product quantity.
+  // Remove the product automatically when its quantity reaches zero.
   const decreaseQuantity = (productID) => {
-    setCart((prevCart) =>
-      prevCart
+    setCart((previousCart) =>
+      previousCart
         .map((item) =>
-          item.id === productID
+          String(item.id) === String(productID)
             ? { ...item, quantity: item.quantity - 1 }
             : item,
         )
@@ -71,13 +95,10 @@ export function CartProvider({ children }) {
     );
   };
 
-  //   End  of function decrement of the cart
-
-  // Clear all products from the shopping cart after an order is placed.
-
-const clearCart = ()=>{
-  setCart([]);
-}
+  // Clear all products from the cart after an order is placed.
+  const clearCart = () => {
+    setCart([]);
+  };
 
   return (
     <CartContext.Provider
@@ -87,7 +108,7 @@ const clearCart = ()=>{
         removeFromCart,
         increaseQuantity,
         decreaseQuantity,
-        clearCart
+        clearCart,
       }}
     >
       {children}
