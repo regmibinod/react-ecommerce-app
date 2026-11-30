@@ -1,7 +1,17 @@
+using Microsoft.EntityFrameworkCore;
+using BinodShopZone.API.Data;
+
 var builder = WebApplication.CreateBuilder(args);
 
-// Register controllers.
+// Register controller services.
 builder.Services.AddControllers();
+
+// Register the database context and configure SQL Server.
+builder.Services.AddDbContext<ApplicationDbContext>(options =>
+    options.UseSqlServer(
+        builder.Configuration.GetConnectionString("DefaultConnection")
+    )
+);
 
 // Register Swagger services.
 builder.Services.AddEndpointsApiExplorer();

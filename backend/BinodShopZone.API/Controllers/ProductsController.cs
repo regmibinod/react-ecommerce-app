@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.Http;
+using BinodShopZone.API.Data;
 using BinodShopZone.API.Models;
+using Microsoft.EntityFrameworkCore;
 
 namespace BinodShopZone.API.Controllers
 {
@@ -8,61 +9,32 @@ namespace BinodShopZone.API.Controllers
     [Route("api/[controller]")]
     public class ProductsController : ControllerBase
     {
-        // Temporary in-memory product collection.
-        private static readonly List<Product> products = new()
+        // Database context allows this controller to communicate with SQL Server.
+        private readonly ApplicationDbContext _context;
+
+        // Constructor injection: ASP.NET Core provides the database context.
+        public ProductsController(ApplicationDbContext context)
         {
-            new Product
-            {
-                Id = 1,
-                Name = "Laptop",
-                Description = "High-performance laptop for everyday use.",
-                Price = 1499.99m,
-                StockQuantity = 10,
-                ImageUrl = "https://example.com/laptop.jpg",
-                Category = "Electronics"
-            },
-
-            new Product
-            {
-                Id = 2,
-                Name = "Wireless Headphones",
-                Description = "Comfortable wireless headphones.",
-                Price = 129.99m,
-                StockQuantity = 25,
-                ImageUrl = "https://example.com/headphones.jpg",
-                Category = "Electronics"
-            },
-
-            new Product
-            {
-                Id = 3,
-                Name = "Office Chair",
-                Description = "Ergonomic office chair.",
-                Price = 249.99m,
-                StockQuantity = 15,
-                ImageUrl = "https://example.com/chair.jpg",
-                Category = "Furniture"
-            }
-        };
+            _context = context;
+        }
 
         // GET: api/products
-        // Retrieve all products.
+        // Retrieve all products from SQL Server.
         [HttpGet]
-        [ProducesResponseType(StatusCodes.Status200OK)]
-        public IActionResult GetAllProducts()
+        public async Task<IActionResult> GetAllProducts()
         {
+            var products = await _context.Products.ToListAsync();
+
             return Ok(products);
         }
 
-        // GET: api/products/{id}
+        // GET: api/products/1
         // Retrieve a single product using its ID.
         [HttpGet("{id}")]
-        [ProducesResponseType(StatusCodes.Status200OK)]
-        [ProducesResponseType(StatusCodes.Status404NotFound)]
-        public IActionResult GetProductById(int id)
+        public async Task<IActionResult> GetProductById(int id)
         {
-            // Find the product matching the requested ID.
-            var product = products.FirstOrDefault(p => p.Id == id);
+            // Find the product in the database using its primary key.
+            var product = await _context.Products.FindAsync(id);
 
             // Return 404 if the product doesn't exist.
             if (product == null)
@@ -70,25 +42,19 @@ namespace BinodShopZone.API.Controllers
                 return NotFound();
             }
 
-            // Return the matching product.
             return Ok(product);
         }
 
         // POST: api/products
-        // Create a new product.
+        // Create and save a new product in SQL Server.
         [HttpPost]
-        [ProducesResponseType(StatusCodes.Status201Created)]
-        [ProducesResponseType(StatusCodes.Status400BadRequest)]
-        public IActionResult CreateProduct([FromBody] Product product)
+        public async Task<IActionResult> CreateProduct(Product product)
         {
-            // Generate a new unique ID.
-            // Handle an empty collection safely.
-            product.Id = products.Count == 0
-                ? 1
-                : products.Max(p => p.Id) + 1;
+            // Add the new product to the database context.
+            await _context.Products.AddAsync(product);
 
-            // Add the new product to our collection.
-            products.Add(product);
+            // Save the new product permanently to SQL Server.
+            await _context.SaveChangesAsync();
 
             // Return 201 Created with the new product's location.
             return CreatedAtAction(
@@ -98,16 +64,13 @@ namespace BinodShopZone.API.Controllers
             );
         }
 
-        // PUT: api/products/{id}
-        // Update an existing product using its ID.
+        // PUT: api/products/1
+        // Update an existing product in SQL Server.
         [HttpPut("{id}")]
-        [ProducesResponseType(StatusCodes.Status204NoContent)]
-        [ProducesResponseType(StatusCodes.Status404NotFound)]
-        [ProducesResponseType(StatusCodes.Status400BadRequest)]
-        public IActionResult UpdateProduct(int id, [FromBody] Product updatedProduct)
+        public async Task<IActionResult> UpdateProduct(int id, Product updatedProduct)
         {
             // Find the existing product using its ID.
-            var product = products.FirstOrDefault(p => p.Id == id);
+            var product = await _context.Products.FindAsync(id);
 
             // Return 404 if the product doesn't exist.
             if (product == null)
@@ -123,19 +86,19 @@ namespace BinodShopZone.API.Controllers
             product.ImageUrl = updatedProduct.ImageUrl;
             product.Category = updatedProduct.Category;
 
-            // Return 204 No Content after successful update.
+            // Save the updated product to SQL Server.
+            await _context.SaveChangesAsync();
+
             return NoContent();
         }
 
-        // DELETE: api/products/{id}
-        // Delete an existing product using its ID.
+        // DELETE: api/products/1
+        // Delete an existing product from SQL Server.
         [HttpDelete("{id}")]
-        [ProducesResponseType(StatusCodes.Status204NoContent)]
-        [ProducesResponseType(StatusCodes.Status404NotFound)]
-        public IActionResult DeleteProduct(int id)
+        public async Task<IActionResult> DeleteProduct(int id)
         {
             // Find the product that matches the supplied ID.
-            var product = products.FirstOrDefault(p => p.Id == id);
+            var product = await _context.Products.FindAsync(id);
 
             // Return 404 if the product doesn't exist.
             if (product == null)
@@ -143,10 +106,12 @@ namespace BinodShopZone.API.Controllers
                 return NotFound();
             }
 
-            // Remove the product from the collection.
-            products.Remove(product);
+            // Remove the product from the database context.
+            _context.Products.Remove(product);
 
-            // Return 204 No Content after successful deletion.
+            // Permanently save the deletion to SQL Server.
+            await _context.SaveChangesAsync();
+
             return NoContent();
         }
     }
