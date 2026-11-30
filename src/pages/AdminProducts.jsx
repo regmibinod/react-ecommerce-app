@@ -6,6 +6,7 @@ import {
   createProduct,
   updateProduct,
   deleteProduct,
+  uploadProductImage,
 } from "../services/productApi";
 
 function AdminProducts() {
@@ -24,7 +25,7 @@ function AdminProducts() {
   const [showForm, setShowForm] = useState(false);
   const [editingProduct, setEditingProduct] = useState(null);
 
-  // Store product information, including available stock.
+  // Store product information.
   const [formData, setFormData] = useState({
     title: "",
     price: "",
@@ -34,9 +35,14 @@ function AdminProducts() {
     stock: "10",
   });
 
-  // Store form validation and action messages.
+  // Store the selected image file and its preview URL.
+  const [selectedImage, setSelectedImage] = useState(null);
+  const [imagePreview, setImagePreview] = useState("");
+
+  // Track form submission and validation states.
   const [formError, setFormError] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
+  const [saving, setSaving] = useState(false);
 
   // Fetch products from the ASP.NET Core API when the page loads.
   useEffect(() => {
@@ -59,7 +65,16 @@ function AdminProducts() {
     fetchProducts();
   }, []);
 
-  // Update form fields when the user types.
+  // Release the previous preview URL to avoid unnecessary memory usage.
+  useEffect(() => {
+    return () => {
+      if (imagePreview.startsWith("blob:")) {
+        URL.revokeObjectURL(imagePreview);
+      }
+    };
+  }, [imagePreview]);
+
+  // Update normal form fields when the user types.
   const handleChange = (event) => {
     const { name, value } = event.target;
 
@@ -67,6 +82,39 @@ function AdminProducts() {
       ...previousData,
       [name]: value,
     }));
+  };
+
+  // Handle image selection and create a local preview.
+  const handleImageChange = (event) => {
+    const file = event.target.files?.[0];
+
+    if (!file) return;
+
+    setFormError("");
+
+    // Validate the selected image type.
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+      setFormError("Please select a JPG, PNG, or WebP image.");
+      event.target.value = "";
+      return;
+    }
+
+    // Limit image size to 5 MB.
+    if (file.size > 5 * 1024 * 1024) {
+      setFormError("Image size cannot exceed 5 MB.");
+      event.target.value = "";
+      return;
+    }
+
+    // Store the selected image and create its preview.
+    setSelectedImage(file);
+    setImagePreview(URL.createObjectURL(file));
+  };
+
+  // Reset image selection and preview.
+  const resetImageSelection = () => {
+    setSelectedImage(null);
+    setImagePreview("");
   };
 
   // Open the form for creating a new product.
@@ -81,6 +129,8 @@ function AdminProducts() {
       image: "",
       stock: "10",
     });
+
+    resetImageSelection();
 
     setFormError("");
     setSuccessMessage("");
@@ -100,12 +150,16 @@ function AdminProducts() {
       stock: String(product.stock ?? 10),
     });
 
+    // Show the existing product image when editing.
+    resetImageSelection();
+    setImagePreview(product.image);
+
     setFormError("");
     setSuccessMessage("");
     setShowForm(true);
   };
 
-  // Validate and save a new or updated product through the API.
+  // Validate and save a new or updated product.
   const handleSubmit = async (event) => {
     event.preventDefault();
 
@@ -115,12 +169,11 @@ function AdminProducts() {
     const price = Number(formData.price);
     const stock = Number(formData.stock);
 
-    // Validate required product information and stock quantity.
+    // Validate required product information.
     if (
       !formData.title.trim() ||
       !formData.description.trim() ||
       !formData.category.trim() ||
-      !formData.image.trim() ||
       formData.price.trim() === "" ||
       !Number.isFinite(price) ||
       price < 0 ||
@@ -134,14 +187,31 @@ function AdminProducts() {
       return;
     }
 
-    // Prepare product information using the frontend property names.
-    const productData = {
-      ...formData,
-      price,
-      stock,
-    };
+    // A new product must have an image selected.
+    // An existing product can keep its current image.
+    if (!selectedImage && !formData.image) {
+      setFormError("Please select a product image.");
+      return;
+    }
+
+    setSaving(true);
 
     try {
+      let imageUrl = formData.image;
+
+      // Upload the selected image to Cloudinary when a new file is chosen.
+      if (selectedImage) {
+        imageUrl = await uploadProductImage(selectedImage);
+      }
+
+      // Prepare product information using frontend property names.
+      const productData = {
+        ...formData,
+        image: imageUrl,
+        price,
+        stock,
+      };
+
       if (editingProduct) {
         // Preserve the existing product ID when updating.
         const updatedProduct = {
@@ -149,10 +219,10 @@ function AdminProducts() {
           ...productData,
         };
 
-        // Send the updated product to the backend.
+        // Update the product in SQL Server.
         const savedProduct = await updateProduct(updatedProduct);
 
-        // Update the product in the React state.
+        // Update the product in React state.
         setProducts((previousProducts) =>
           previousProducts.map((product) =>
             product.id === savedProduct.id
@@ -163,11 +233,11 @@ function AdminProducts() {
 
         setSuccessMessage("Product updated successfully!");
       } else {
-        // Send the new product to the backend.
-        // SQL Server generates its unique product ID.
+        // Create the product after the image has been uploaded.
+        // SQL Server generates the product ID.
         const savedProduct = await createProduct(productData);
 
-        // Add the newly created product to the React state.
+        // Add the new product to React state.
         setProducts((previousProducts) => [
           ...previousProducts,
           savedProduct,
@@ -178,14 +248,18 @@ function AdminProducts() {
 
       setShowForm(false);
       setEditingProduct(null);
+      resetImageSelection();
     } catch (error) {
       console.error("Error saving product:", error);
 
       setFormError(
         error.response?.data?.title ||
+          error.response?.data?.message ||
           error.message ||
           "Unable to save product.",
       );
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -198,10 +272,9 @@ function AdminProducts() {
     if (!confirmed) return;
 
     try {
-      // Send the delete request to the backend.
       await deleteProduct(productId);
 
-      // Remove the deleted product from the React state.
+      // Remove the deleted product from React state.
       setProducts((previousProducts) =>
         previousProducts.filter(
           (product) => product.id !== productId,
@@ -225,6 +298,7 @@ function AdminProducts() {
   const handleCancel = () => {
     setShowForm(false);
     setEditingProduct(null);
+    resetImageSelection();
     setFormError("");
   };
 
@@ -333,16 +407,30 @@ function AdminProducts() {
               />
             </div>
 
-            <div>
-              <label htmlFor="image">Image URL</label>
+            {/* Select and preview product images. */}
+            <div className="admin-image-upload">
+              <label htmlFor="imageFile">Product Image</label>
+
               <input
-                id="image"
-                type="url"
-                name="image"
-                value={formData.image}
-                onChange={handleChange}
-                required
+                id="imageFile"
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                onChange={handleImageChange}
               />
+
+              {imagePreview && (
+                <div className="admin-image-preview">
+                  <img
+                    src={imagePreview}
+                    alt="Product preview"
+                    width="150"
+                  />
+                </div>
+              )}
+
+              <small>
+                Select a JPG, PNG, or WebP image. Maximum size: 5 MB.
+              </small>
             </div>
 
             {/* Manage available product stock. */}
@@ -373,11 +461,19 @@ function AdminProducts() {
             </div>
 
             <div className="admin-product-form-actions">
-              <button type="submit">
-                {editingProduct ? "Update Product" : "Save Product"}
+              <button type="submit" disabled={saving}>
+                {saving
+                  ? "Uploading and Saving..."
+                  : editingProduct
+                    ? "Update Product"
+                    : "Save Product"}
               </button>
 
-              <button type="button" onClick={handleCancel}>
+              <button
+                type="button"
+                onClick={handleCancel}
+                disabled={saving}
+              >
                 Cancel
               </button>
             </div>

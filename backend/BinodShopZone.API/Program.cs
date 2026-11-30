@@ -1,17 +1,23 @@
 using Microsoft.EntityFrameworkCore;
 using BinodShopZone.API.Data;
-
+using BinodShopZone.API.Services;
 var builder = WebApplication.CreateBuilder(args);
 
 // Register controller services.
 builder.Services.AddControllers();
+
+// Register CloudinaryService for dependency injection.
+builder.Services.AddSingleton<CloudinaryService>();
 // Configure CORS to allow requests from the React frontend.
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("AllowReactApp", policy =>
     {
         policy
-            .WithOrigins("http://localhost:5173")
+            .WithOrigins(
+                "http://localhost:5173",
+                "http://localhost:5174"
+            )
             .AllowAnyHeader()
             .AllowAnyMethod();
     });

@@ -62,3 +62,22 @@ export const updateProduct = async (product) => {
 export const deleteProduct = async (productId) => {
   await api.delete(`/Products/${productId}`);
 };
+
+// Upload a product image to the ASP.NET Core API.
+export const uploadProductImage = async (imageFile) => {
+  // FormData allows us to send files using multipart/form-data.
+  const formData = new FormData();
+
+  // The field name must match the backend parameter name: file.
+  formData.append("file", imageFile);
+
+  // Send the image to the backend upload endpoint.
+  const response = await api.post("/ImageUpload", formData, {
+    headers: {
+      "Content-Type": "multipart/form-data",
+    },
+  });
+
+  // Return the Cloudinary image URL.
+  return response.data.imageUrl;
+};

@@ -10,10 +10,11 @@
 using System;
 using System.Reflection;
 
+[assembly: Microsoft.Extensions.Configuration.UserSecrets.UserSecretsIdAttribute("b0194300-8489-426e-83c3-533caf1e7cc4")]
 [assembly: System.Reflection.AssemblyCompanyAttribute("BinodShopZone.API")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+da61f2344e7e1b4e2e9bb4f12888eebcca2cc61a")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+88f741f9cb703f915cc88b9129acb275fbc03825")]
 [assembly: System.Reflection.AssemblyProductAttribute("BinodShopZone.API")]
 [assembly: System.Reflection.AssemblyTitleAttribute("BinodShopZone.API")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
