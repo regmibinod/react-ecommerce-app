@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("BinodShopZone.API")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+a1de6d5216a58a3773ae51be500acf47e14508ff")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+da61f2344e7e1b4e2e9bb4f12888eebcca2cc61a")]
 [assembly: System.Reflection.AssemblyProductAttribute("BinodShopZone.API")]
 [assembly: System.Reflection.AssemblyTitleAttribute("BinodShopZone.API")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

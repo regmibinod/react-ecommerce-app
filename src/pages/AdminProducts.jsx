@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
 import "../styles/adminproducts.css";
-import { getProducts } from "../services/productApi";
 
 import {
-  addProduct,
+  getProducts,
+  createProduct,
   updateProduct,
   deleteProduct,
-} from "../services/productStorage";
+} from "../services/productApi";
 
 function AdminProducts() {
   // Store the product catalogue.
@@ -38,7 +38,7 @@ function AdminProducts() {
   const [formError, setFormError] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
 
-  // Fetch products when the page loads.
+  // Fetch products from the ASP.NET Core API when the page loads.
   useEffect(() => {
     const fetchProducts = async () => {
       try {
@@ -58,15 +58,6 @@ function AdminProducts() {
 
     fetchProducts();
   }, []);
-
-  // Generate the next available numeric product ID.
-  const generateProductId = () => {
-    const numericIds = products
-      .map((product) => Number(product.id))
-      .filter((id) => Number.isFinite(id));
-
-    return numericIds.length > 0 ? Math.max(...numericIds) + 1 : 1;
-  };
 
   // Update form fields when the user types.
   const handleChange = (event) => {
@@ -114,8 +105,8 @@ function AdminProducts() {
     setShowForm(true);
   };
 
-  // Validate and save a new or updated product.
-  const handleSubmit = (event) => {
+  // Validate and save a new or updated product through the API.
+  const handleSubmit = async (event) => {
     event.preventDefault();
 
     setFormError("");
@@ -143,36 +134,45 @@ function AdminProducts() {
       return;
     }
 
+    // Prepare product information using the frontend property names.
+    const productData = {
+      ...formData,
+      price,
+      stock,
+    };
+
     try {
       if (editingProduct) {
-        // Preserve the existing product ID and rating.
+        // Preserve the existing product ID when updating.
         const updatedProduct = {
           ...editingProduct,
-          ...formData,
-          price,
-          stock,
+          ...productData,
         };
 
-        const updatedProducts = updateProduct(updatedProduct);
+        // Send the updated product to the backend.
+        const savedProduct = await updateProduct(updatedProduct);
 
-        setProducts(updatedProducts);
+        // Update the product in the React state.
+        setProducts((previousProducts) =>
+          previousProducts.map((product) =>
+            product.id === savedProduct.id
+              ? savedProduct
+              : product,
+          ),
+        );
+
         setSuccessMessage("Product updated successfully!");
       } else {
-        // Create a new product with a unique ID.
-        const newProduct = {
-          id: generateProductId(),
-          ...formData,
-          price,
-          stock,
-          rating: {
-            rate: 0,
-            count: 0,
-          },
-        };
+        // Send the new product to the backend.
+        // SQL Server generates its unique product ID.
+        const savedProduct = await createProduct(productData);
 
-        const updatedProducts = addProduct(newProduct);
+        // Add the newly created product to the React state.
+        setProducts((previousProducts) => [
+          ...previousProducts,
+          savedProduct,
+        ]);
 
-        setProducts(updatedProducts);
         setSuccessMessage("Product added successfully!");
       }
 
@@ -180,12 +180,17 @@ function AdminProducts() {
       setEditingProduct(null);
     } catch (error) {
       console.error("Error saving product:", error);
-      setFormError(error.message || "Unable to save product.");
+
+      setFormError(
+        error.response?.data?.title ||
+          error.message ||
+          "Unable to save product.",
+      );
     }
   };
 
-  // Delete a product after confirmation.
-  const handleDelete = (productId) => {
+  // Delete a product from the database after confirmation.
+  const handleDelete = async (productId) => {
     const confirmed = window.confirm(
       "Are you sure you want to delete this product?",
     );
@@ -193,14 +198,26 @@ function AdminProducts() {
     if (!confirmed) return;
 
     try {
-      const updatedProducts = deleteProduct(productId);
+      // Send the delete request to the backend.
+      await deleteProduct(productId);
 
-      setProducts(updatedProducts);
+      // Remove the deleted product from the React state.
+      setProducts((previousProducts) =>
+        previousProducts.filter(
+          (product) => product.id !== productId,
+        ),
+      );
+
       setSuccessMessage("Product deleted successfully!");
       setFormError("");
     } catch (error) {
       console.error("Error deleting product:", error);
-      setFormError(error.message || "Unable to delete product.");
+
+      setFormError(
+        error.response?.data?.title ||
+          error.message ||
+          "Unable to delete product.",
+      );
     }
   };
 

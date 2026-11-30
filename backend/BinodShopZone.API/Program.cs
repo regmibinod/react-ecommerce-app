@@ -5,7 +5,17 @@ var builder = WebApplication.CreateBuilder(args);
 
 // Register controller services.
 builder.Services.AddControllers();
-
+// Configure CORS to allow requests from the React frontend.
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy("AllowReactApp", policy =>
+    {
+        policy
+            .WithOrigins("http://localhost:5173")
+            .AllowAnyHeader()
+            .AllowAnyMethod();
+    });
+});
 // Register the database context and configure SQL Server.
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
     options.UseSqlServer(
@@ -27,6 +37,9 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
+
+// Allow the configured React frontend to access the API.
+app.UseCors("AllowReactApp");
 
 app.UseAuthorization();
 
