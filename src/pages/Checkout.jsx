@@ -6,7 +6,7 @@ import countries from "../data/countries";
 import OrderSummary from "../components/OrderSummary";
 
 import { CartContext } from "../context/CartContex";
-import { saveOrder } from "../services/orderStorage";
+import { createOrder } from "../services/orderApi";
 
 function Checkout() {
   const [customer, setCustomer] = useState({
@@ -39,8 +39,8 @@ function Checkout() {
     }));
   };
 
-  // Validate the form and create a new order.
-  const handleSubmit = (event) => {
+  // Validate the form and submit the order to the backend.
+  const handleSubmit = async (event) => {
     event.preventDefault();
 
     // Prevent multiple submissions.
@@ -59,43 +59,47 @@ function Checkout() {
     setIsSubmitting(true);
 
     try {
-      // Calculate the order subtotal.
-      const subtotal = cart.reduce((acc, item) => {
-        return acc + item.price * item.quantity;
-      }, 0);
+      // Prepare the order data expected by the backend CreateOrderDto.
+      const orderData = {
+        fullName: customer.fullName,
+        email: customer.email,
+        phone: customer.phone,
+        address: customer.address,
+        city: customer.city,
+        postcode: customer.postcode,
+        country: customer.country,
 
-      // Calculate shipping and the final order total.
-      const shippingCost = 20;
-      const total = subtotal + shippingCost;
-
-      // Create an order containing customer and product information.
-      const order = {
-        id: `ORD-${Date.now()}`,
-        customer: { ...customer },
-        items: [...cart],
-        subtotal,
-        shippingCost,
-        total,
-        status: "Processing",
-        orderDate: new Date().toISOString(),
+        // Send only product IDs and quantities.
+        // The backend retrieves prices and validates stock from SQL Server.
+        items: cart.map((item) => ({
+          productId: Number(item.id),
+          quantity: Number(item.quantity),
+        })),
       };
 
-      // Validate stock, deduct inventory and save the order.
-      saveOrder(order);
+      // Create the order in the backend and receive the saved order.
+      const order = await createOrder(orderData);
 
-      // Clear the cart only after successful order placement.
+      // Clear the cart only after the backend successfully creates the order.
       clearCart();
 
-      // Navigate to the confirmation page.
+      // Navigate to the confirmation page with the backend order response.
       navigate("/orderconfirmation", {
         state: { order },
       });
     } catch (error) {
-      // Display a helpful message if checkout fails.
-      setError(
-        error.message || "Unable to place your order. Please try again.",
-      );
+      // Extract a useful error message from the backend response.
+      const responseData = error.response?.data;
+
+      const errorMessage =
+        responseData?.message ||
+        responseData?.title ||
+        error.message ||
+        "Unable to place your order. Please try again.";
+
+      setError(errorMessage);
     } finally {
+      // Re-enable the Place Order button.
       setIsSubmitting(false);
     }
   };

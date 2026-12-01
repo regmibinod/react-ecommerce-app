@@ -1,3 +1,4 @@
+using BinodShopZone.API.DTOs;
 using Microsoft.AspNetCore.Mvc;
 using BinodShopZone.API.Data;
 using BinodShopZone.API.Models;
@@ -19,97 +20,193 @@ namespace BinodShopZone.API.Controllers
         }
 
         // GET: api/products
-        // Retrieve all products from SQL Server.
+        // Retrieve all products.
         [HttpGet]
         public async Task<IActionResult> GetAllProducts()
         {
+            // Retrieve all products from SQL Server.
             var products = await _context.Products.ToListAsync();
 
-            return Ok(products);
+            // Convert database entities into response DTOs.
+            var productResponses = products.Select(product => new ProductResponseDto
+            {
+                Id = product.Id,
+                Name = product.Name,
+                Description = product.Description,
+                Price = product.Price,
+                StockQuantity = product.StockQuantity,
+                ImageUrl = product.ImageUrl,
+                CategoryId = product.CategoryId,
+                Category = product.Category
+            }).ToList();
+
+            return Ok(productResponses);
         }
 
         // GET: api/products/1
-        // Retrieve a single product using its ID.
+        // Retrieve one product.
         [HttpGet("{id}")]
         public async Task<IActionResult> GetProductById(int id)
         {
-            // Find the product in the database using its primary key.
+            // Find the product using its ID.
             var product = await _context.Products.FindAsync(id);
 
-            // Return 404 if the product doesn't exist.
             if (product == null)
             {
                 return NotFound();
             }
 
-            return Ok(product);
+            // Convert the product into a response DTO.
+            var productResponse = new ProductResponseDto
+            {
+                Id = product.Id,
+                Name = product.Name,
+                Description = product.Description,
+                Price = product.Price,
+                StockQuantity = product.StockQuantity,
+                ImageUrl = product.ImageUrl,
+                CategoryId = product.CategoryId,
+                Category = product.Category
+            };
+
+            return Ok(productResponse);
         }
 
         // POST: api/products
-        // Create and save a new product in SQL Server.
+        // Create a new product.
         [HttpPost]
-        public async Task<IActionResult> CreateProduct(Product product)
+        public async Task<IActionResult> CreateProduct(CreateProductDto productDto)
         {
-            // Add the new product to the database context.
+            // Find the selected category in the database.
+            var category = await _context.Categories
+                .FindAsync(productDto.CategoryId);
+
+            // Prevent products from referencing a nonexistent category.
+            if (category == null)
+            {
+                return BadRequest(new
+                {
+                    message = "The selected category does not exist."
+                });
+            }
+
+            // Create a new product and connect it to the selected category.
+            var product = new Product
+            {
+                Name = productDto.Name,
+                Description = productDto.Description,
+                Price = productDto.Price,
+                StockQuantity = productDto.StockQuantity,
+                ImageUrl = productDto.ImageUrl,
+
+                // Save the category relationship.
+                CategoryId = category.Id,
+
+                // Keep the existing category name for frontend compatibility.
+                Category = category.Name
+            };
+
+            // Add the product to the database.
             await _context.Products.AddAsync(product);
 
-            // Save the new product permanently to SQL Server.
             await _context.SaveChangesAsync();
 
-            // Return 201 Created with the new product's location.
+            // Prepare the response.
+            var productResponse = new ProductResponseDto
+            {
+                Id = product.Id,
+                Name = product.Name,
+                Description = product.Description,
+                Price = product.Price,
+                StockQuantity = product.StockQuantity,
+                ImageUrl = product.ImageUrl,
+                CategoryId = product.CategoryId,
+                Category = product.Category
+            };
+
+            // Return 201 Created.
             return CreatedAtAction(
                 nameof(GetProductById),
                 new { id = product.Id },
-                product
+                productResponse
             );
         }
 
         // PUT: api/products/1
-        // Update an existing product in SQL Server.
+        // Update an existing product.
         [HttpPut("{id}")]
-        public async Task<IActionResult> UpdateProduct(int id, Product updatedProduct)
+        public async Task<IActionResult> UpdateProduct(
+            int id,
+            UpdateProductDto updatedProduct)
         {
-            // Find the existing product using its ID.
+            // Find the existing product.
             var product = await _context.Products.FindAsync(id);
 
-            // Return 404 if the product doesn't exist.
             if (product == null)
             {
                 return NotFound();
             }
 
-            // Update the existing product properties.
+            // Find the newly selected category.
+            var category = await _context.Categories
+                .FindAsync(updatedProduct.CategoryId);
+
+            // Reject invalid category IDs.
+            if (category == null)
+            {
+                return BadRequest(new
+                {
+                    message = "The selected category does not exist."
+                });
+            }
+
+            // Update product information.
             product.Name = updatedProduct.Name;
             product.Description = updatedProduct.Description;
             product.Price = updatedProduct.Price;
             product.StockQuantity = updatedProduct.StockQuantity;
             product.ImageUrl = updatedProduct.ImageUrl;
-            product.Category = updatedProduct.Category;
 
-            // Save the updated product to SQL Server.
+            // Update the category relationship.
+            product.CategoryId = category.Id;
+
+            // Keep the category name synchronised.
+            product.Category = category.Name;
+
             await _context.SaveChangesAsync();
 
-            return NoContent();
+            // Prepare the updated product response.
+            var productResponse = new ProductResponseDto
+            {
+                Id = product.Id,
+                Name = product.Name,
+                Description = product.Description,
+                Price = product.Price,
+                StockQuantity = product.StockQuantity,
+                ImageUrl = product.ImageUrl,
+                CategoryId = product.CategoryId,
+                Category = product.Category
+            };
+
+            return Ok(productResponse);
         }
 
         // DELETE: api/products/1
-        // Delete an existing product from SQL Server.
+        // Delete an existing product.
         [HttpDelete("{id}")]
         public async Task<IActionResult> DeleteProduct(int id)
         {
-            // Find the product that matches the supplied ID.
+            // Find the product.
             var product = await _context.Products.FindAsync(id);
 
-            // Return 404 if the product doesn't exist.
             if (product == null)
             {
                 return NotFound();
             }
 
-            // Remove the product from the database context.
+            // Remove the product.
             _context.Products.Remove(product);
 
-            // Permanently save the deletion to SQL Server.
             await _context.SaveChangesAsync();
 
             return NoContent();

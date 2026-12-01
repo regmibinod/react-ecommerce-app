@@ -3,27 +3,85 @@ using BinodShopZone.API.Models;
 
 namespace BinodShopZone.API.Data
 {
-    // Represents a session with the BinodShopZone database.
     public class ApplicationDbContext : DbContext
     {
-        // Receive database configuration through dependency injection.
-        public ApplicationDbContext(DbContextOptions<ApplicationDbContext> options)
+        // Constructor receives database configuration from ASP.NET Core.
+        public ApplicationDbContext(
+            DbContextOptions<ApplicationDbContext> options)
             : base(options)
         {
         }
 
-        // Represents the Products table in SQL Server.
+        // Products database table.
         public DbSet<Product> Products { get; set; }
 
-        // Configure database column properties.
+        // Categories database table.
+        public DbSet<Category> Categories { get; set; }
+
+        // Promotional banners database table.
+        public DbSet<PromotionBanner> PromotionBanners { get; set; }
+
+        // Customer orders database table.
+        public DbSet<Order> Orders { get; set; }
+
+        // Individual products belonging to customer orders.
+        public DbSet<OrderItem> OrderItems { get; set; }
+
+        // Configure database relationships and properties.
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);
 
-            // Store product prices with 18 digits and 2 decimal places.
+            // Configure product price to support two decimal places.
             modelBuilder.Entity<Product>()
                 .Property(p => p.Price)
                 .HasPrecision(18, 2);
+
+            // Configure one-to-many relationship:
+            // One category can contain many products.
+            modelBuilder.Entity<Product>()
+                .HasOne(p => p.CategoryDetails)
+                .WithMany(c => c.Products)
+                .HasForeignKey(p => p.CategoryId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // Configure order financial properties.
+            modelBuilder.Entity<Order>()
+                .Property(o => o.Subtotal)
+                .HasPrecision(18, 2);
+
+            modelBuilder.Entity<Order>()
+                .Property(o => o.ShippingCost)
+                .HasPrecision(18, 2);
+
+            modelBuilder.Entity<Order>()
+                .Property(o => o.Total)
+                .HasPrecision(18, 2);
+
+            // Configure order item financial properties.
+            modelBuilder.Entity<OrderItem>()
+                .Property(i => i.UnitPrice)
+                .HasPrecision(18, 2);
+
+            modelBuilder.Entity<OrderItem>()
+                .Property(i => i.LineTotal)
+                .HasPrecision(18, 2);
+
+            // Configure one-to-many relationship:
+            // One order can contain multiple order items.
+            modelBuilder.Entity<Order>()
+                .HasMany(o => o.Items)
+                .WithOne(i => i.Order)
+                .HasForeignKey(i => i.OrderId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            // Configure product relationship:
+            // One product can appear in multiple order items.
+            modelBuilder.Entity<OrderItem>()
+                .HasOne(i => i.Product)
+                .WithMany()
+                .HasForeignKey(i => i.ProductId)
+                .OnDelete(DeleteBehavior.Restrict);
         }
     }
 }

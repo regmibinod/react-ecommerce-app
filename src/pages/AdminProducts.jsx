@@ -3,6 +3,7 @@ import "../styles/adminproducts.css";
 
 import {
   getProducts,
+  getCategories,
   createProduct,
   updateProduct,
   deleteProduct,
@@ -10,8 +11,9 @@ import {
 } from "../services/productApi";
 
 function AdminProducts() {
-  // Store the product catalogue.
+  // Store products and categories retrieved from the database.
   const [products, setProducts] = useState([]);
+  const [categories, setCategories] = useState([]);
 
   // Track loading and error states.
   const [loading, setLoading] = useState(true);
@@ -30,7 +32,7 @@ function AdminProducts() {
     title: "",
     price: "",
     description: "",
-    category: "",
+    categoryId: "",
     image: "",
     stock: "10",
   });
@@ -44,25 +46,30 @@ function AdminProducts() {
   const [successMessage, setSuccessMessage] = useState("");
   const [saving, setSaving] = useState(false);
 
-  // Fetch products from the ASP.NET Core API when the page loads.
+  // Fetch products and categories when the page loads.
   useEffect(() => {
-    const fetchProducts = async () => {
+    const fetchData = async () => {
       try {
         setLoading(true);
         setError("");
 
-        const data = await getProducts();
+        // Fetch both resources from the backend.
+        const [productData, categoryData] = await Promise.all([
+          getProducts(),
+          getCategories(),
+        ]);
 
-        setProducts(data);
+        setProducts(productData);
+        setCategories(categoryData);
       } catch (error) {
-        console.error("Error fetching products:", error);
-        setError("Failed to load products. Please try again.");
+        console.error("Error fetching admin data:", error);
+        setError("Failed to load products or categories. Please try again.");
       } finally {
         setLoading(false);
       }
     };
 
-    fetchProducts();
+    fetchData();
   }, []);
 
   // Release the previous preview URL to avoid unnecessary memory usage.
@@ -74,7 +81,7 @@ function AdminProducts() {
     };
   }, [imagePreview]);
 
-  // Update normal form fields when the user types.
+  // Update normal form fields when the user changes them.
   const handleChange = (event) => {
     const { name, value } = event.target;
 
@@ -82,6 +89,8 @@ function AdminProducts() {
       ...previousData,
       [name]: value,
     }));
+
+    setFormError("");
   };
 
   // Handle image selection and create a local preview.
@@ -92,8 +101,14 @@ function AdminProducts() {
 
     setFormError("");
 
-    // Validate the selected image type.
-    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+    // Only allow supported image formats.
+    const allowedTypes = [
+      "image/jpeg",
+      "image/png",
+      "image/webp",
+    ];
+
+    if (!allowedTypes.includes(file.type)) {
       setFormError("Please select a JPG, PNG, or WebP image.");
       event.target.value = "";
       return;
@@ -125,7 +140,7 @@ function AdminProducts() {
       title: "",
       price: "",
       description: "",
-      category: "",
+      categoryId: "",
       image: "",
       stock: "10",
     });
@@ -141,11 +156,20 @@ function AdminProducts() {
   const handleEditClick = (product) => {
     setEditingProduct(product);
 
+    // Find the category ID if an older product has no CategoryId.
+    const matchingCategory = categories.find(
+      (category) =>
+        category.name.toLowerCase() ===
+        product.category?.toLowerCase(),
+    );
+
     setFormData({
       title: product.title,
       price: String(product.price),
       description: product.description,
-      category: product.category,
+      categoryId: String(
+        product.categoryId ?? matchingCategory?.id ?? "",
+      ),
       image: product.image,
       stock: String(product.stock ?? 10),
     });
@@ -166,23 +190,63 @@ function AdminProducts() {
     setFormError("");
     setSuccessMessage("");
 
+    const title = formData.title.trim();
+    const description = formData.description.trim();
+    const categoryId = Number(formData.categoryId);
+
     const price = Number(formData.price);
     const stock = Number(formData.stock);
 
-    // Validate required product information.
+    // Validate the product name.
+    if (!title) {
+      setFormError("Product name is required.");
+      return;
+    }
+
+    if (title.length > 100) {
+      setFormError("Product name cannot exceed 100 characters.");
+      return;
+    }
+
+    // Validate the product description.
+    if (!description) {
+      setFormError("Product description is required.");
+      return;
+    }
+
+    if (description.length > 1000) {
+      setFormError("Description cannot exceed 1000 characters.");
+      return;
+    }
+
+    // Validate the selected category.
     if (
-      !formData.title.trim() ||
-      !formData.description.trim() ||
-      !formData.category.trim() ||
+      !formData.categoryId ||
+      !Number.isInteger(categoryId) ||
+      categoryId <= 0
+    ) {
+      setFormError("Please select a product category.");
+      return;
+    }
+
+    // Price must be a valid number greater than zero.
+    if (
       formData.price.trim() === "" ||
       !Number.isFinite(price) ||
-      price < 0 ||
+      price <= 0
+    ) {
+      setFormError("Product price must be greater than zero.");
+      return;
+    }
+
+    // Stock must be a non-negative whole number.
+    if (
       formData.stock.trim() === "" ||
-      !Number.isInteger(stock) ||
+      !Number.isSafeInteger(stock) ||
       stock < 0
     ) {
       setFormError(
-        "Please enter valid product information and a whole-number stock quantity.",
+        "Stock quantity must be a non-negative whole number.",
       );
       return;
     }
@@ -204,9 +268,12 @@ function AdminProducts() {
         imageUrl = await uploadProductImage(selectedImage);
       }
 
-      // Prepare product information using frontend property names.
+      // Prepare validated product information.
       const productData = {
         ...formData,
+        title,
+        description,
+        categoryId,
         image: imageUrl,
         price,
         stock,
@@ -288,6 +355,7 @@ function AdminProducts() {
 
       setFormError(
         error.response?.data?.title ||
+          error.response?.data?.message ||
           error.message ||
           "Unable to delete product.",
       );
@@ -302,11 +370,6 @@ function AdminProducts() {
     setFormError("");
   };
 
-  // Create a list of unique product categories.
-  const categories = [
-    ...new Set(products.map((product) => product.category)),
-  ];
-
   // Apply search and category filters.
   const filteredProducts = products.filter((product) => {
     const matchesSearch = product.title
@@ -315,13 +378,13 @@ function AdminProducts() {
 
     const matchesCategory =
       selectedCategory === "all" ||
-      product.category === selectedCategory;
+      String(product.categoryId) === selectedCategory;
 
     return matchesSearch && matchesCategory;
   });
 
   if (loading) {
-    return <p>Loading products...</p>;
+    return <p>Loading products and categories...</p>;
   }
 
   if (error) {
@@ -376,6 +439,7 @@ function AdminProducts() {
                 name="title"
                 value={formData.title}
                 onChange={handleChange}
+                maxLength="100"
                 required
               />
             </div>
@@ -386,7 +450,7 @@ function AdminProducts() {
                 id="price"
                 type="number"
                 name="price"
-                min="0"
+                min="0.01"
                 step="0.01"
                 value={formData.price}
                 onChange={handleChange}
@@ -394,17 +458,28 @@ function AdminProducts() {
               />
             </div>
 
+            {/* Select a category from the database. */}
             <div>
-              <label htmlFor="category">Category</label>
-              <input
-                id="category"
-                type="text"
-                name="category"
-                value={formData.category}
+              <label htmlFor="categoryId">Category</label>
+
+              <select
+                id="categoryId"
+                name="categoryId"
+                value={formData.categoryId}
                 onChange={handleChange}
-                placeholder="e.g. electronics"
                 required
-              />
+              >
+                <option value="">Select a category</option>
+
+                {categories.map((category) => (
+                  <option
+                    key={category.id}
+                    value={category.id}
+                  >
+                    {category.name}
+                  </option>
+                ))}
+              </select>
             </div>
 
             {/* Select and preview product images. */}
@@ -416,6 +491,7 @@ function AdminProducts() {
                 type="file"
                 accept="image/jpeg,image/png,image/webp"
                 onChange={handleImageChange}
+                required={!editingProduct}
               />
 
               {imagePreview && (
@@ -455,6 +531,7 @@ function AdminProducts() {
                 name="description"
                 value={formData.description}
                 onChange={handleChange}
+                maxLength="1000"
                 rows="4"
                 required
               />
@@ -499,8 +576,11 @@ function AdminProducts() {
           <option value="all">All Categories</option>
 
           {categories.map((category) => (
-            <option key={category} value={category}>
-              {category}
+            <option
+              key={category.id}
+              value={String(category.id)}
+            >
+              {category.name}
             </option>
           ))}
         </select>

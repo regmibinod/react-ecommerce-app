@@ -17,17 +17,31 @@ function ProductCard({ product }) {
   const rating = product.rating?.rate;
   const reviewCount = product.rating?.count;
 
-  // Get the available stock quantity.
-  const stock = product.stock ?? 10;
+  // Get the available stock quantity safely.
+  const stock = Number(product.stock ?? 0);
+
+  // Prevent invalid or negative stock values from being treated as available.
+  const availableStock =
+    Number.isFinite(stock) && stock > 0 ? stock : 0;
 
   // Determine the product's stock availability.
-  const isOutOfStock = stock === 0;
-  const isLowStock = stock > 0 && stock <= 5;
+  const isOutOfStock = availableStock === 0;
+  const isLowStock = availableStock > 0 && availableStock <= 10;
+
+  // Select the appropriate stock badge.
+  const stockStatus = isOutOfStock
+    ? "stock-badge--out"
+    : isLowStock
+      ? "stock-badge--low"
+      : "stock-badge--available";
 
   return (
     <article className="product-card">
       <div className="product-image-wrapper">
-        <Link to={`/products/${product.id}`} aria-label={`View ${product.title}`}>
+        <Link
+          to={`/products/${product.id}`}
+          aria-label={`View ${product.title}`}
+        >
           <img
             src={product.image}
             alt={product.title}
@@ -75,15 +89,18 @@ function ProductCard({ product }) {
 
         <p className="product-description">{product.description}</p>
 
-        {/* Display current inventory availability. */}
+        {/* Display a noticeable stock availability badge. */}
         <div className="product-stock">
-          {isOutOfStock ? (
-            <span className="stock-out">Out of Stock</span>
-          ) : isLowStock ? (
-            <span className="stock-low">Only {stock} left!</span>
-          ) : (
-            <span className="stock-available">In Stock</span>
-          )}
+          <span
+            className={`stock-badge ${stockStatus}`}
+            role="status"
+          >
+            {isOutOfStock
+              ? "Out of Stock"
+              : isLowStock
+                ? `Only ${availableStock} Left`
+                : "In Stock"}
+          </span>
         </div>
 
         <div className="product-footer">

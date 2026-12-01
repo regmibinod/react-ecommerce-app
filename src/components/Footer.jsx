@@ -59,7 +59,7 @@ function Footer() {
           © {new Date().getFullYear()} BinodShopZone. All rights reserved.
         </p>
 
-        <p>Built with React.js ❤️</p>
+        <p>Built with ASp.Net & React.js ❤️</p>
       </div>
     </footer>
   );

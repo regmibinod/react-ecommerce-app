@@ -1,15 +1,26 @@
+
 import { NavLink } from "react-router-dom";
-import { useContext, useState } from "react";
+import { useContext, useEffect, useState } from "react";
+
 import "../styles/navbar.css";
+
 import { CartContext } from "../context/CartContex";
 import { FavouriteContext } from "../context/FavouriteContext";
+
+import { getCategories } from "../services/productApi";
 
 function Navbar() {
   const { cart } = useContext(CartContext);
   const { favourites } = useContext(FavouriteContext);
 
+  // Store categories retrieved from the backend.
+  const [categories, setCategories] = useState([]);
+
   // Track whether the mobile navigation menu is open.
   const [menuOpen, setMenuOpen] = useState(false);
+
+  // Track whether the category dropdown is open.
+  const [categoriesOpen, setCategoriesOpen] = useState(false);
 
   // Calculate the total number of items in the cart.
   const totalCartItems = cart.reduce(
@@ -20,9 +31,25 @@ function Navbar() {
   // Calculate the total number of favourite products.
   const totalNumberOfFavourites = favourites.length;
 
-  // Close the mobile menu after selecting a navigation link.
+  // Retrieve categories from SQL Server through the API.
+  useEffect(() => {
+    const fetchCategories = async () => {
+      try {
+        const data = await getCategories();
+
+        setCategories(data);
+      } catch (error) {
+        console.error("Error fetching navbar categories:", error);
+      }
+    };
+
+    fetchCategories();
+  }, []);
+
+  // Close the mobile navigation menu.
   const closeMenu = () => {
     setMenuOpen(false);
+    setCategoriesOpen(false);
   };
 
   return (
@@ -46,10 +73,41 @@ function Navbar() {
           </NavLink>
         </li>
 
-        <li>
-          <NavLink to="/categories" onClick={closeMenu}>
-            Categories
-          </NavLink>
+        {/* Dynamic category navigation */}
+        <li
+          className="nav-category-item"
+          onMouseEnter={() => setCategoriesOpen(true)}
+          onMouseLeave={() => setCategoriesOpen(false)}
+        >
+          <button
+            type="button"
+            className="nav-category-toggle"
+            onClick={() => setCategoriesOpen((previous) => !previous)}
+            aria-expanded={categoriesOpen}
+          >
+            Categories <span>▾</span>
+          </button>
+
+          {categoriesOpen && (
+            <ul className="nav-category-dropdown">
+              <li>
+                <NavLink to="/categories" onClick={closeMenu}>
+                  All Categories
+                </NavLink>
+              </li>
+
+              {categories.map((category) => (
+                <li key={category.id}>
+                  <NavLink
+                    to={`/products?category=${encodeURIComponent(category.name)}`}
+                    onClick={closeMenu}
+                  >
+                    {category.name}
+                  </NavLink>
+                </li>
+              ))}
+            </ul>
+          )}
         </li>
 
         <li>

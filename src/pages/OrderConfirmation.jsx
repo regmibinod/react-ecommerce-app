@@ -1,29 +1,10 @@
-
 import { useLocation, Link } from "react-router-dom";
 import "../styles/orderconfirmation.css";
 
 function OrderConfirmation() {
-  // Retrieve order information passed from the checkout page.
+  // Retrieve the order returned by the backend from the checkout page.
   const location = useLocation();
-  const navigationOrder = location.state?.order;
-
-  // Retrieve previously saved orders safely from localStorage.
-  let savedOrders = [];
-
-  try {
-    savedOrders = JSON.parse(localStorage.getItem("orders") || "[]");
-
-    // Ensure the retrieved data is an array.
-    if (!Array.isArray(savedOrders)) {
-      savedOrders = [];
-    }
-  } catch (error) {
-    console.error("Unable to retrieve saved orders:", error);
-  }
-
-  // Use the newly placed order or fall back to the latest saved order.
-  const order =
-    navigationOrder || savedOrders[savedOrders.length - 1];
+  const order = location.state?.order;
 
   // Prevent direct access when no order information is available.
   if (!order) {
@@ -34,7 +15,9 @@ function OrderConfirmation() {
 
           <h1>No order found</h1>
 
-          <p>It looks like you haven't placed an order yet.</p>
+          <p>
+            It looks like you haven't placed an order yet.
+          </p>
 
           <Link to="/products" className="oc-primary-btn">
             Continue Shopping
@@ -76,7 +59,7 @@ function OrderConfirmation() {
           Your order has been placed successfully.
         </p>
 
-        <span className="oc-id">{order.id}</span>
+        <span className="oc-id">Order #{order.id}</span>
       </div>
 
       <div className="oc-card">
@@ -84,16 +67,17 @@ function OrderConfirmation() {
         <div className="oc-info-grid">
           <div className="oc-info-block">
             <span className="oc-label">Customer</span>
-            <span className="oc-value">
-              {order.customer.fullName}
-            </span>
+            <span className="oc-value">{order.fullName}</span>
           </div>
 
           <div className="oc-info-block">
             <span className="oc-label">Email</span>
-            <span className="oc-value">
-              {order.customer.email}
-            </span>
+            <span className="oc-value">{order.email}</span>
+          </div>
+
+          <div className="oc-info-block">
+            <span className="oc-label">Phone</span>
+            <span className="oc-value">{order.phone}</span>
           </div>
 
           <div className="oc-info-block">
@@ -104,9 +88,14 @@ function OrderConfirmation() {
           <div className="oc-info-block">
             <span className="oc-label">Shipping To</span>
             <span className="oc-value">
-              {order.customer.address}, {order.customer.city}{" "}
-              {order.customer.postcode}, {order.customer.country}
+              {order.address}, {order.city} {order.postcode},{" "}
+              {order.country}
             </span>
+          </div>
+
+          <div className="oc-info-block">
+            <span className="oc-label">Order Status</span>
+            <span className="oc-value">{order.status}</span>
           </div>
         </div>
 
@@ -115,23 +104,23 @@ function OrderConfirmation() {
 
         <div className="oc-items">
           {order.items.map((item) => (
-            <div className="oc-item" key={item.id}>
+            <div className="oc-item" key={item.productId}>
               <img
                 className="oc-item-image"
-                src={item.image}
-                alt={item.title}
+                src={item.imageUrl}
+                alt={item.productName}
               />
 
               <div className="oc-item-info">
-                <p className="oc-item-name">{item.title}</p>
+                <p className="oc-item-name">{item.productName}</p>
 
                 <p className="oc-item-meta">
-                  {formatPrice(item.price)} × {item.quantity}
+                  {formatPrice(item.unitPrice)} × {item.quantity}
                 </p>
               </div>
 
               <p className="oc-item-price">
-                {formatPrice(item.price * item.quantity)}
+                {formatPrice(item.lineTotal)}
               </p>
             </div>
           ))}

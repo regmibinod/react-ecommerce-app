@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { Link } from "react-router-dom";
-import { getOrders } from "../services/orderStorage";
+import { getOrders } from "../services/orderApi";
 import "../styles/admindashboard.css";
 
 // Format all monetary values consistently in NZD.
@@ -22,19 +22,50 @@ const formatDate = (date) => {
 };
 
 function AdminDashboard() {
-  // Retrieve saved orders from LocalStorage.
-  const [orders, setOrders] = useState(() => getOrders());
+  // Store orders retrieved from the backend.
+  const [orders, setOrders] = useState([]);
 
-  // Refresh dashboard data from LocalStorage.
+  // Track loading and error states.
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  // Retrieve orders from SQL Server through the backend API.
+  const fetchOrders = useCallback(async () => {
+    try {
+      setLoading(true);
+      setError("");
+
+      const data = await getOrders();
+
+      setOrders(data);
+    } catch (err) {
+      console.error("Failed to load dashboard orders:", err);
+
+      setError(
+        "Unable to load dashboard information. Please check your backend connection and try again.",
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  // Load orders when the dashboard first opens.
+  useEffect(() => {
+    fetchOrders();
+  }, [fetchOrders]);
+
+  // Refresh dashboard data from SQL Server.
   const handleRefresh = () => {
-    setOrders(getOrders());
+    fetchOrders();
   };
 
   // Calculate the total number of orders.
   const totalOrders = orders.length;
 
   // Exclude cancelled orders from revenue calculations.
-  const revenueOrders = orders.filter((order) => order.status !== "Cancelled");
+  const revenueOrders = orders.filter(
+    (order) => order.status !== "Cancelled",
+  );
 
   const totalRevenue = revenueOrders.reduce(
     (total, order) => total + (Number(order.total) || 0),
@@ -99,193 +130,227 @@ function AdminDashboard() {
           type="button"
           className="dashboard-refresh-button"
           onClick={handleRefresh}
+          disabled={loading}
         >
-          <span aria-hidden="true">↻</span> Refresh Dashboard
+          <span aria-hidden="true">↻</span>{" "}
+          {loading ? "Refreshing..." : "Refresh Dashboard"}
         </button>
       </section>
 
-      {/* Main dashboard statistics */}
-      <section className="dashboard-section">
-        <div className="dashboard-section-heading">
-          <div>
-            <h2>Store Overview</h2>
-            <p>A quick overview of your store performance.</p>
-          </div>
+      {/* Display loading or error messages */}
+      {loading ? (
+        <div className="dashboard-empty-state">
+          <h3>Loading dashboard...</h3>
+          <p>Please wait while we retrieve your store information.</p>
         </div>
+      ) : error ? (
+        <div className="dashboard-empty-state">
+          <h3>Something went wrong</h3>
+          <p>{error}</p>
 
-        <div className="dashboard-stats">
-          <article className="stat-card stat-orders">
-            <div className="stat-card-icon">📦</div>
-            <h3>Total Orders</h3>
-            <p>{totalOrders}</p>
-            <span>All customer orders</span>
-          </article>
-
-          <article className="stat-card stat-revenue">
-            <div className="stat-card-icon">💰</div>
-            <h3>Total Revenue</h3>
-            <p>{formatPrice(totalRevenue)}</p>
-            <span>Excluding cancelled orders</span>
-          </article>
-
-          <article className="stat-card stat-average">
-            <div className="stat-card-icon">📊</div>
-            <h3>Average Order Value</h3>
-            <p>{formatPrice(averageOrderValue)}</p>
-            <span>Per active order</span>
-          </article>
-
-          <article className="stat-card stat-processing">
-            <div className="stat-card-icon">⏳</div>
-            <h3>Processing Orders</h3>
-            <p>{processingOrders}</p>
-            <span>Awaiting fulfilment</span>
-          </article>
-
-          <article className="stat-card stat-shipped">
-            <div className="stat-card-icon">🚚</div>
-            <h3>Shipped Orders</h3>
-            <p>{shippedOrders}</p>
-            <span>On their way</span>
-          </article>
-
-          <article className="stat-card stat-delivered">
-            <div className="stat-card-icon">✅</div>
-            <h3>Delivered Orders</h3>
-            <p>{deliveredOrders}</p>
-            <span>Successfully delivered</span>
-          </article>
-
-          <article className="stat-card stat-cancelled">
-            <div className="stat-card-icon">❌</div>
-            <h3>Cancelled Orders</h3>
-            <p>{cancelledOrders}</p>
-            <span>Cancelled transactions</span>
-          </article>
+          <button
+            type="button"
+            className="dashboard-refresh-button"
+            onClick={handleRefresh}
+          >
+            Try Again
+          </button>
         </div>
-      </section>
-
-      {/* Revenue breakdown */}
-      <section className="revenue-breakdown">
-        <div className="dashboard-section-heading">
-          <div>
-            <h2>Revenue Breakdown</h2>
-            <p>Revenue grouped by current order status.</p>
-          </div>
-        </div>
-
-        <div className="revenue-grid">
-          <article className="revenue-card">
-            <span className="revenue-indicator processing-indicator"></span>
-            <div>
-              <h3>Processing Revenue</h3>
-              <p>{formatPrice(processingRevenue)}</p>
+      ) : (
+        <>
+          {/* Main dashboard statistics */}
+          <section className="dashboard-section">
+            <div className="dashboard-section-heading">
+              <div>
+                <h2>Store Overview</h2>
+                <p>A quick overview of your store performance.</p>
+              </div>
             </div>
-          </article>
 
-          <article className="revenue-card">
-            <span className="revenue-indicator shipped-indicator"></span>
-            <div>
-              <h3>Shipped Revenue</h3>
-              <p>{formatPrice(shippedRevenue)}</p>
+            <div className="dashboard-stats">
+              <article className="stat-card stat-orders">
+                <div className="stat-card-icon">📦</div>
+                <h3>Total Orders</h3>
+                <p>{totalOrders}</p>
+                <span>All customer orders</span>
+              </article>
+
+              <article className="stat-card stat-revenue">
+                <div className="stat-card-icon">💰</div>
+                <h3>Total Revenue</h3>
+                <p>{formatPrice(totalRevenue)}</p>
+                <span>Excluding cancelled orders</span>
+              </article>
+
+              <article className="stat-card stat-average">
+                <div className="stat-card-icon">📊</div>
+                <h3>Average Order Value</h3>
+                <p>{formatPrice(averageOrderValue)}</p>
+                <span>Per active order</span>
+              </article>
+
+              <article className="stat-card stat-processing">
+                <div className="stat-card-icon">⏳</div>
+                <h3>Processing Orders</h3>
+                <p>{processingOrders}</p>
+                <span>Awaiting fulfilment</span>
+              </article>
+
+              <article className="stat-card stat-shipped">
+                <div className="stat-card-icon">🚚</div>
+                <h3>Shipped Orders</h3>
+                <p>{shippedOrders}</p>
+                <span>On their way</span>
+              </article>
+
+              <article className="stat-card stat-delivered">
+                <div className="stat-card-icon">✅</div>
+                <h3>Delivered Orders</h3>
+                <p>{deliveredOrders}</p>
+                <span>Successfully delivered</span>
+              </article>
+
+              <article className="stat-card stat-cancelled">
+                <div className="stat-card-icon">❌</div>
+                <h3>Cancelled Orders</h3>
+                <p>{cancelledOrders}</p>
+                <span>Cancelled transactions</span>
+              </article>
             </div>
-          </article>
+          </section>
 
-          <article className="revenue-card">
-            <span className="revenue-indicator delivered-indicator"></span>
-            <div>
-              <h3>Delivered Revenue</h3>
-              <p>{formatPrice(deliveredRevenue)}</p>
+          {/* Revenue breakdown */}
+          <section className="revenue-breakdown">
+            <div className="dashboard-section-heading">
+              <div>
+                <h2>Revenue Breakdown</h2>
+                <p>Revenue grouped by current order status.</p>
+              </div>
             </div>
-          </article>
-        </div>
-      </section>
 
-      {/* Recent customer orders */}
-      <section className="recent-orders">
-        <div className="recent-orders-header">
-          <div>
-            <h2>Recent Orders</h2>
-            <p>View the latest customer orders placed in your store.</p>
-          </div>
+            <div className="revenue-grid">
+              <article className="revenue-card">
+                <span className="revenue-indicator processing-indicator"></span>
+                <div>
+                  <h3>Processing Revenue</h3>
+                  <p>{formatPrice(processingRevenue)}</p>
+                </div>
+              </article>
 
-          <Link to="/admin/orders" className="view-all-orders">
-            View All Orders →
-          </Link>
-        </div>
+              <article className="revenue-card">
+                <span className="revenue-indicator shipped-indicator"></span>
+                <div>
+                  <h3>Shipped Revenue</h3>
+                  <p>{formatPrice(shippedRevenue)}</p>
+                </div>
+              </article>
 
-        {recentOrders.length === 0 ? (
-          <div className="dashboard-empty-state">
-            <span>📭</span>
-            <h3>No orders yet</h3>
-            <p>Customer orders will appear here when they are placed.</p>
-          </div>
-        ) : (
-          <div className="recent-orders-table-wrapper">
-            <table>
-              <thead>
-                <tr>
-                  <th>Order ID</th>
-                  <th>Customer</th>
-                  <th>Date</th>
-                  <th>Total</th>
-                  <th>Status</th>
-                  <th>Action</th>
-                </tr>
-              </thead>
+              <article className="revenue-card">
+                <span className="revenue-indicator delivered-indicator"></span>
+                <div>
+                  <h3>Delivered Revenue</h3>
+                  <p>{formatPrice(deliveredRevenue)}</p>
+                </div>
+              </article>
+            </div>
+          </section>
 
-              <tbody>
-                {recentOrders.map((order) => {
-                  const status = order.status || "Processing";
+          {/* Recent customer orders */}
+          <section className="recent-orders">
+            <div className="recent-orders-header">
+              <div>
+                <h2>Recent Orders</h2>
+                <p>View the latest customer orders placed in your store.</p>
+              </div>
 
-                  return (
-                    <tr key={order.id}>
-                      <td className="order-id-cell">{order.id}</td>
+              <Link to="/admin/orders" className="view-all-orders">
+                View All Orders →
+              </Link>
+            </div>
 
-                      <td className="customer-name-cell">
-                        {order.customer?.fullName || "Unknown Customer"}
-                      </td>
-
-                      <td>{formatDate(order.orderDate)}</td>
-
-                      <td className="order-total-cell">
-                        {formatPrice(order.total)}
-                      </td>
-
-                      <td>
-                        <span
-                          className={`status status-${status.toLowerCase()}`}
-                        >
-                          {status}
-                        </span>
-                      </td>
-
-                      <td>
-                        <Link
-                          to={`/orders/${order.id}`}
-                          className="view-order-link"
-                        >
-                          View Details
-                        </Link>
-                      </td>
+            {recentOrders.length === 0 ? (
+              <div className="dashboard-empty-state">
+                <span>📭</span>
+                <h3>No orders yet</h3>
+                <p>Customer orders will appear here when they are placed.</p>
+              </div>
+            ) : (
+              <div className="recent-orders-table-wrapper">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Order ID</th>
+                      <th>Customer</th>
+                      <th>Date</th>
+                      <th>Total</th>
+                      <th>Status</th>
+                      <th>Action</th>
                     </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
+                  </thead>
 
-        <div className="manage-orders-footer">
-          <Link to="/admin/orders" className="manage-orders-button">
-            Manage All Orders
-          </Link>
+                  <tbody>
+                    {recentOrders.map((order) => {
+                      const status = order.status || "Processing";
 
-          <Link to="/admin/products" className="manage-orders-button">
-            Manage Products
-          </Link>
-        </div>
-      </section>
+                      return (
+                        <tr key={order.id}>
+                          <td className="order-id-cell">{order.id}</td>
+
+                          <td className="customer-name-cell">
+                            {order.fullName || "Unknown Customer"}
+                          </td>
+
+                          <td>{formatDate(order.orderDate)}</td>
+
+                          <td className="order-total-cell">
+                            {formatPrice(order.total)}
+                          </td>
+
+                          <td>
+                            <span
+                              className={`status status-${status.toLowerCase()}`}
+                            >
+                              {status}
+                            </span>
+                          </td>
+
+                          <td>
+                            <Link
+                              to={`/orders/${order.id}`}
+                              className="view-order-link"
+                            >
+                              View Details
+                            </Link>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            {/* Admin management navigation */}
+            <div className="manage-orders-footer">
+              <Link to="/admin/orders" className="manage-orders-button">
+                Manage All Orders
+              </Link>
+
+              <Link to="/admin/products" className="manage-orders-button">
+                Manage Products
+              </Link>
+
+              <Link to="/admin/categories" className="manage-orders-button">
+                Manage Categories
+              </Link>
+
+              <Link to="/admin/promotions" className="manage-orders-button">
+                Manage Promotional Banners
+              </Link>
+            </div>
+          </section>
+        </>
+      )}
     </main>
   );
 }

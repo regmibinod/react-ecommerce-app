@@ -1,6 +1,8 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
-import { getOrders } from "../services/orderStorage";
+
+import { getOrders } from "../services/orderApi";
+
 import "../styles/adminorders.css";
 
 // Format prices consistently in New Zealand dollars.
@@ -22,8 +24,12 @@ const formatDate = (date) => {
 };
 
 function AdminOrders() {
-  // Retrieve all saved customer orders.
-  const [orders, setOrders] = useState(() => getOrders());
+  // Store orders retrieved from the backend.
+  const [orders, setOrders] = useState([]);
+
+  // Track loading and error states.
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
   // Store search and filter values.
   const [search, setSearch] = useState("");
@@ -35,10 +41,34 @@ function AdminOrders() {
   // Define how many orders appear on each page.
   const ordersPerPage = 5;
 
-  // Refresh orders from LocalStorage.
+  // Retrieve all orders from the ASP.NET Core backend.
+  const fetchOrders = async () => {
+    try {
+      setLoading(true);
+      setError("");
+
+      const data = await getOrders();
+
+      setOrders(data);
+      setCurrentPage(1);
+    } catch (error) {
+      setError(
+        error.response?.data?.message ||
+          "Unable to retrieve orders. Please try again.",
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Fetch orders when the Admin Orders page first loads.
+  useEffect(() => {
+    fetchOrders();
+  }, []);
+
+  // Refresh orders from SQL Server.
   const handleRefresh = () => {
-    setOrders(getOrders());
-    setCurrentPage(1);
+    fetchOrders();
   };
 
   // Clear search and status filters.
@@ -53,8 +83,9 @@ function AdminOrders() {
     const searchTerm = search.toLowerCase().trim();
 
     const orderId = String(order.id || "").toLowerCase();
+
     const customerName = String(
-      order.customer?.fullName || "",
+      order.fullName || "",
     ).toLowerCase();
 
     const matchesSearch =
@@ -108,9 +139,10 @@ function AdminOrders() {
           type="button"
           className="admin-refresh-button"
           onClick={handleRefresh}
+          disabled={loading}
         >
           <span aria-hidden="true">↻</span>
-          Refresh Orders
+          {loading ? "Refreshing..." : "Refresh Orders"}
         </button>
       </section>
 
@@ -181,7 +213,33 @@ function AdminOrders() {
           </span>
         </div>
 
-        {filteredOrders.length === 0 ? (
+        {/* Loading state */}
+        {loading ? (
+          <div className="admin-orders-empty">
+            <h3>Loading Orders...</h3>
+
+            <p>Please wait while we retrieve orders from the database.</p>
+          </div>
+        ) : error ? (
+          /* Error state */
+          <div className="admin-orders-empty">
+            <span className="admin-orders-empty-icon">
+              ⚠️
+            </span>
+
+            <h3>Unable to Load Orders</h3>
+
+            <p>{error}</p>
+
+            <button
+              type="button"
+              onClick={handleRefresh}
+            >
+              Try Again
+            </button>
+          </div>
+        ) : filteredOrders.length === 0 ? (
+          /* Empty state */
           <div className="admin-orders-empty">
             <span className="admin-orders-empty-icon">
               📭
@@ -228,7 +286,7 @@ function AdminOrders() {
                         </td>
 
                         <td className="admin-order-customer">
-                          {order.customer?.fullName || "Unknown Customer"}
+                          {order.fullName || "Unknown Customer"}
                         </td>
 
                         <td>{formatDate(order.orderDate)}</td>

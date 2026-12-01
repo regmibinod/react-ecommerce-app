@@ -1,7 +1,9 @@
+
 using Microsoft.EntityFrameworkCore;
 using BinodShopZone.API.Data;
 using BinodShopZone.API.Services;
 var builder = WebApplication.CreateBuilder(args);
+// Register AutoMapper and load mapping configurations.
 
 // Register controller services.
 builder.Services.AddControllers();
@@ -13,13 +15,13 @@ builder.Services.AddCors(options =>
 {
     options.AddPolicy("AllowReactApp", policy =>
     {
-        policy
-            .WithOrigins(
-                "http://localhost:5173",
-                "http://localhost:5174"
-            )
-            .AllowAnyHeader()
-            .AllowAnyMethod();
+        policy.WithOrigins(
+            "http://localhost:5173",
+            "http://localhost:5174",
+            "http://localhost:5175"
+        )
+        .AllowAnyHeader()
+        .AllowAnyMethod();
     });
 });
 // Register the database context and configure SQL Server.

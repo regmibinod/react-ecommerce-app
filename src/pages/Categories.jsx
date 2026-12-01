@@ -1,19 +1,27 @@
 import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
-import { getProducts } from "../services/productApi";
+
+import { getProducts, getCategories } from "../services/productApi";
+
 import "../styles/categories.css";
 
 function Categories() {
+  const [categories, setCategories] = useState([]);
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  // Fetch products to calculate the number of products in each category.
+  // Fetch categories and products from the backend.
   useEffect(() => {
-    const fetchProducts = async () => {
+    const fetchData = async () => {
       try {
-        const data = await getProducts();
-        setProducts(data);
+        const [categoriesData, productsData] = await Promise.all([
+          getCategories(),
+          getProducts(),
+        ]);
+
+        setCategories(categoriesData);
+        setProducts(productsData);
       } catch (error) {
         console.error("Failed to load categories:", error);
         setError("Unable to load categories. Please try again.");
@@ -22,45 +30,15 @@ function Categories() {
       }
     };
 
-    fetchProducts();
+    fetchData();
   }, []);
 
-  // Connect the display names to the exact category values used by the API.
-  const categoriesList = [
-    {
-      name: "Jewellery",
-      value: "jewelery",
-      description:
-        "Discover elegant rings, necklaces, bracelets, and accessories for every occasion.",
-      icon: "💎",
-    },
-    {
-      name: "Men's Clothing",
-      value: "men's clothing",
-      description:
-        "Explore stylish shirts, jackets, jeans, and fashion essentials for men.",
-      icon: "👔",
-    },
-    {
-      name: "Electronics",
-      value: "electronics",
-      description:
-        "Browse the latest gadgets, smartphones, laptops, and electronic accessories.",
-      icon: "💻",
-    },
-    {
-      name: "Women's Clothing",
-      value: "women's clothing",
-      description:
-        "Find trendy dresses, tops, footwear, and fashion collections for women.",
-      icon: "👗",
-    },
-  ];
-
+  // Display a loading message while data is being fetched.
   if (loading) {
     return <p className="loading">Loading categories...</p>;
   }
 
+  // Display an error if the backend request fails.
   if (error) {
     return <p className="error-loading">{error}</p>;
   }
@@ -73,36 +51,54 @@ function Categories() {
         <p>Discover something special from our range of collections.</p>
       </div>
 
-      <div className="category-grid">
-        {categoriesList.map((category) => {
-          // Calculate how many products belong to this category.
-          const productCount = products.filter(
-            (product) => product.category === category.value,
-          ).length;
+      {categories.length === 0 ? (
+        <p className="loading">No categories available yet.</p>
+      ) : (
+        <div className="category-grid">
+          {categories.map((category) => {
+            // Count products belonging to this category.
+            const productCount = products.filter(
+              (product) =>
+                product.categoryId === category.id ||
+                product.category?.toLowerCase() ===
+                  category.name?.toLowerCase(),
+            ).length;
 
-          return (
-            <Link
-              to={`/products?category=${encodeURIComponent(category.value)}`}
-              className="category-card"
-              key={category.value}
-            >
-              <span className="category-icon">{category.icon}</span>
+            return (
+              <Link
+                to={`/products?category=${encodeURIComponent(category.name)}`}
+                className="category-card"
+                key={category.id}
+              >
+                {category.imageUrl ? (
+                  <img
+                    src={category.imageUrl}
+                    alt={category.name}
+                    className="category-image"
+                  />
+                ) : (
+                  <span className="category-icon">🛍️</span>
+                )}
 
-              <h2>{category.name}</h2>
+                <h2>{category.name}</h2>
 
-              <p>{category.description}</p>
+                <p>
+                  {category.description ||
+                    `Explore our ${category.name} collection.`}
+                </p>
 
-              <span className="category-count">
-                {productCount} Products
-              </span>
+                <span className="category-count">
+                  {productCount} Products
+                </span>
 
-              <span className="category-link">
-                Explore Collection →
-              </span>
-            </Link>
-          );
-        })}
-      </div>
+                <span className="category-link">
+                  Explore Collection →
+                </span>
+              </Link>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }

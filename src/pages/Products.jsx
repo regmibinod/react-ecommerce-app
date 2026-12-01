@@ -1,6 +1,9 @@
 import { useState, useEffect } from "react";
 import { useSearchParams } from "react-router-dom";
-import { getProducts } from "../services/productApi";
+import {
+  getProducts,
+  getCategories,
+} from "../services/productApi";
 import ProductCard from "../components/ProductCard";
 import "../styles/products.css";
 
@@ -10,9 +13,13 @@ function Products() {
 
   const categoryFromUrl = searchParams.get("category") || "all";
 
+  // Store products and categories retrieved from the backend.
   const [products, setProducts] = useState([]);
+  const [categories, setCategories] = useState([]);
+
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+
   const [search, setSearch] = useState("");
   const [selectedCategory, setSelectedCategory] = useState(categoryFromUrl);
   const [sortOption, setSortOption] = useState("default");
@@ -21,11 +28,55 @@ function Products() {
   // Display eight products on each page.
   const productsPerPage = 8;
 
-  // Fetch products from the API or local storage.
+  // Fetch products and categories from the backend.
   const fetchProducts = async () => {
     try {
-      const data = await getProducts();
-      setProducts(data);
+      setError("");
+
+      // Fetch products and categories independently.
+      const [productsResult, categoriesResult] = await Promise.allSettled([
+        getProducts(),
+        getCategories(),
+      ]);
+
+      // Handle product loading.
+      if (productsResult.status === "rejected") {
+        throw productsResult.reason;
+      }
+
+      setProducts(productsResult.value);
+
+      // Handle category loading.
+      if (categoriesResult.status === "fulfilled") {
+        // Sort categories alphabetically.
+        const sortedCategories = [...categoriesResult.value].sort((a, b) =>
+          a.name.localeCompare(b.name),
+        );
+
+        setCategories(sortedCategories);
+      } else {
+        console.error(
+          "Failed to load categories:",
+          categoriesResult.reason,
+        );
+
+        // Fallback: extract categories from available products.
+        const fallbackCategories = [
+          ...new Map(
+            productsResult.value
+              .filter((product) => product.category)
+              .map((product) => [
+                product.category.toLowerCase(),
+                {
+                  id: product.categoryId,
+                  name: product.category,
+                },
+              ]),
+          ).values(),
+        ];
+
+        setCategories(fallbackCategories);
+      }
     } catch (error) {
       console.error("Failed to load products:", error);
       setError("Unable to load products. Please try again later.");
@@ -34,6 +85,7 @@ function Products() {
     }
   };
 
+  // Fetch products and categories when the page loads.
   useEffect(() => {
     fetchProducts();
   }, []);
@@ -48,16 +100,20 @@ function Products() {
     setCurrentPage(1);
   }, [selectedCategory, search, sortOption]);
 
-  // Extract unique categories from the available products.
-  const categories = [
-    "all",
-    ...new Set(products.map((item) => item.category)),
-  ];
-
   // Filter products by category and search text.
   const filteredProducts = products.filter((product) => {
+    // Find the selected category using its name.
+    const selectedCategoryObject = categories.find(
+      (category) =>
+        category.name.toLowerCase() === selectedCategory.toLowerCase(),
+    );
+
+    // Match products using category ID where available.
     const matchesCategory =
-      selectedCategory === "all" || product.category === selectedCategory;
+      selectedCategory === "all" ||
+      (selectedCategoryObject &&
+        String(product.categoryId) === String(selectedCategoryObject.id)) ||
+      product.category?.toLowerCase() === selectedCategory.toLowerCase();
 
     const matchesSearch = product.title
       .toLowerCase()
@@ -128,7 +184,6 @@ function Products() {
           type="button"
           className="products-retry-button"
           onClick={() => {
-            setError("");
             setLoading(true);
             fetchProducts();
           }}
@@ -208,11 +263,11 @@ function Products() {
                 }
               }}
             >
+              <option value="all">All Categories</option>
+
               {categories.map((category) => (
-                <option key={category} value={category}>
-                  {category === "all"
-                    ? "All Categories"
-                    : category.charAt(0).toUpperCase() + category.slice(1)}
+                <option key={category.id} value={category.name}>
+                  {category.name}
                 </option>
               ))}
             </select>

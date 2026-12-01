@@ -242,3 +242,71 @@
     font-size: 24px;
   }
 }
+
+/* Homepage category section */
+.home-categories {
+  padding: 70px 5%;
+}
+
+.home-category-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 25px;
+  margin-top: 35px;
+}
+
+.home-category-card {
+  display: flex;
+  flex-direction: column;
+  text-decoration: none;
+  color: inherit;
+  background: #ffffff;
+  border-radius: 12px;
+  padding: 18px;
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.07);
+  transition: transform 0.3s ease, box-shadow 0.3s ease;
+}
+
+.home-category-card:hover {
+  transform: translateY(-6px);
+  box-shadow: 0 8px 25px rgba(0, 0, 0, 0.12);
+}
+
+.home-category-image,
+.home-category-placeholder {
+  width: 100%;
+  height: 180px;
+  border-radius: 9px;
+  object-fit: cover;
+}
+
+.home-category-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #f1f5f9;
+  font-size: 55px;
+}
+
+.home-category-card h3 {
+  margin: 18px 0 8px;
+  font-size: 20px;
+}
+
+.home-category-card p {
+  color: #64748b;
+  line-height: 1.6;
+  flex-grow: 1;
+}
+
+.home-category-card > span {
+  color: #2563eb;
+  font-weight: 600;
+  margin-top: 12px;
+}
+
+.home-category-footer {
+  display: flex;
+  justify-content: center;
+  margin-top: 35px;
+}
