@@ -5,41 +5,67 @@ import "../styles/orderdetails.css";
 
 import {
   getOrderById,
+  getMyOrderById,
   updateOrderStatus,
+  cancelMyOrder,
 } from "../services/orderApi";
 
+import { useAuth } from "../context/AuthContext";
+import { useCustomerAuth } from "../context/CustomerAuthContext";
+
 function OrderDetails() {
-  // Retrieve the order ID from the URL.
   const { id } = useParams();
 
-  // Store the order retrieved from the backend.
+  // Check Admin authentication.
+  const { isAuthenticated: isAdminAuthenticated } = useAuth();
+
+  // Check Customer authentication.
+  const { isCustomerAuthenticated } = useCustomerAuth();
+
+  // Give Customer authentication priority.
+  const isCustomer = isCustomerAuthenticated;
+  const isAdmin = !isCustomer && isAdminAuthenticated;
+
   const [order, setOrder] = useState(null);
-
-  // Track the selected order status.
   const [selectedStatus, setSelectedStatus] = useState("Processing");
-
-  // Track loading and error states.
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-
-  // Prevent multiple status updates at the same time.
   const [updating, setUpdating] = useState(false);
 
-  // Retrieve the order from the ASP.NET Core backend.
+  // Retrieve the order using the correct authenticated API.
   useEffect(() => {
     const fetchOrder = async () => {
       try {
         setLoading(true);
         setError("");
 
-        const orderData = await getOrderById(Number(id));
+        // TEMPORARY DIAGNOSTIC: Check authentication states.
+        console.log("Order Details Authentication:", {
+          isAdminAuthenticated,
+          isCustomerAuthenticated,
+          isAdmin,
+          isCustomer,
+        });
+
+        let orderData;
+
+        if (isCustomer) {
+          orderData = await getMyOrderById(Number(id));
+        } else if (isAdmin) {
+          orderData = await getOrderById(Number(id));
+        } else {
+          setError("Please sign in to view this order.");
+          return;
+        }
 
         setOrder(orderData);
-        setSelectedStatus(orderData.status);
+        setSelectedStatus(orderData.status || "Processing");
       } catch (error) {
+        console.error("Unable to retrieve order:", error);
+
         setError(
           error.response?.data?.message ||
-            "Unable to retrieve this order. Please try again.",
+            "Unable to retrieve this order. Please try again."
         );
       } finally {
         setLoading(false);
@@ -47,29 +73,35 @@ function OrderDetails() {
     };
 
     fetchOrder();
-  }, [id]);
+  }, [
+    id,
+    isAdmin,
+    isCustomer,
+    isAdminAuthenticated,
+    isCustomerAuthenticated,
+  ]);
 
-  // Format prices consistently using New Zealand dollars.
+  // Format prices using New Zealand dollars.
   const formatPrice = (price) =>
     new Intl.NumberFormat("en-NZ", {
       style: "currency",
       currency: "NZD",
     }).format(Number(price) || 0);
 
-  // Update the order status through the backend.
+  // Update order status through the Admin endpoint.
   const handleStatusUpdate = async () => {
-    if (!order || selectedStatus === order.status || updating) return;
+    if (!isAdmin || !order || selectedStatus === order.status || updating) {
+      return;
+    }
 
     try {
       setUpdating(true);
 
-      // Send the new status to the backend.
       const updatedOrder = await updateOrderStatus(
         order.id,
-        selectedStatus,
+        selectedStatus
       );
 
-      // Update React state using the backend response.
       setOrder(updatedOrder);
       setSelectedStatus(updatedOrder.status);
 
@@ -77,53 +109,63 @@ function OrderDetails() {
     } catch (error) {
       alert(
         error.response?.data?.message ||
-          "Unable to update the order status.",
+          "Unable to update the order status."
       );
 
-      // Restore the previous status if the request fails.
       setSelectedStatus(order.status);
     } finally {
       setUpdating(false);
     }
   };
 
-  // Allow customers to cancel orders that are still Processing.
+  // Allow Admins and Customers to cancel Processing orders.
   const handleCancelOrder = async () => {
-    if (!order || order.status !== "Processing" || updating) {
+    if (
+      (!isAdmin && !isCustomer) ||
+      !order ||
+      order.status !== "Processing" ||
+      updating
+    ) {
       return;
     }
 
     const confirmCancel = window.confirm(
-      "Are you sure you want to cancel this order?",
+      "Are you sure you want to cancel this order? This action cannot be undone."
     );
 
-    if (!confirmCancel) return;
+    if (!confirmCancel) {
+      return;
+    }
 
     try {
       setUpdating(true);
 
-      // Cancel the order through the backend.
-      const updatedOrder = await updateOrderStatus(
-        order.id,
-        "Cancelled",
-      );
+      let updatedOrder;
 
-      // Update the page using the backend response.
+      if (isCustomer) {
+        updatedOrder = await cancelMyOrder(order.id);
+      } else {
+        updatedOrder = await updateOrderStatus(
+          order.id,
+          "Cancelled"
+        );
+      }
+
       setOrder(updatedOrder);
       setSelectedStatus(updatedOrder.status);
 
-      alert("Your order has been cancelled successfully!");
+      alert("Order has been cancelled successfully!");
     } catch (error) {
       alert(
         error.response?.data?.message ||
-          "Unable to cancel this order.",
+          "Unable to cancel this order. Please try again."
       );
     } finally {
       setUpdating(false);
     }
   };
 
-  // Display a loading message while retrieving the order.
+  // Display loading message.
   if (loading) {
     return (
       <div className="order-details-empty">
@@ -133,14 +175,12 @@ function OrderDetails() {
     );
   }
 
-  // Display an error if the backend request fails.
+  // Display request errors.
   if (error) {
     return (
       <div className="order-details-empty">
         <div className="order-details-empty-icon">⚠️</div>
-
         <h2>Unable to Load Order</h2>
-
         <p>{error}</p>
 
         <Link to="/orders" className="order-back-button">
@@ -150,14 +190,12 @@ function OrderDetails() {
     );
   }
 
-  // Display a helpful message if the requested order does not exist.
+  // Handle missing orders.
   if (!order) {
     return (
       <div className="order-details-empty">
         <div className="order-details-empty-icon">📦</div>
-
         <h2>Order Not Found</h2>
-
         <p>We couldn't find the order you're looking for.</p>
 
         <Link to="/orders" className="order-back-button">
@@ -169,17 +207,17 @@ function OrderDetails() {
 
   const orderStatus = order.status || "Processing";
 
-  // Format the order date.
+  // Format order date.
   const orderDate = new Date(order.orderDate).toLocaleDateString(
     "en-NZ",
     {
       day: "numeric",
       month: "long",
       year: "numeric",
-    },
+    }
   );
 
-  // Determine which status options are valid for this order.
+  // Determine valid status options.
   const availableStatuses =
     orderStatus === "Processing"
       ? ["Processing", "Shipped"]
@@ -189,7 +227,6 @@ function OrderDetails() {
 
   return (
     <main className="order-details-page">
-      {/* Order heading and basic information */}
       <div className="order-details-header">
         <div>
           <Link to="/orders" className="order-breadcrumb">
@@ -198,24 +235,22 @@ function OrderDetails() {
 
           <h1>Order Details</h1>
 
-          <p>Review your order information and delivery details.</p>
+          <p>
+            Review your order information and delivery details.
+          </p>
         </div>
 
         <div className="order-header-info">
           <span>Order Number</span>
-
           <strong>#{order.id}</strong>
-
           <span>Placed on {orderDate}</span>
         </div>
       </div>
 
-      {/* Order status management */}
       <section className="order-status-management">
         <div className="order-status-heading">
           <div>
             <h2>Order Status</h2>
-
             <p>Track the current progress of your order.</p>
           </div>
 
@@ -224,130 +259,146 @@ function OrderDetails() {
           </span>
         </div>
 
-        <div className="order-status-controls">
-          <label htmlFor="order-status">
-            Update order status
-          </label>
+        {/* Admin-only status management. */}
+        {isAdmin && (
+          <div className="order-status-controls">
+            <label htmlFor="order-status">
+              Update order status
+            </label>
 
-          <div className="order-status-actions">
-            <select
-              id="order-status"
-              value={selectedStatus}
-              disabled={updating || ["Delivered", "Cancelled"].includes(orderStatus)}
-              onChange={(event) => setSelectedStatus(event.target.value)}
-            >
-              {availableStatuses.map((status) => (
-                <option key={status} value={status}>
-                  {status}
-                </option>
-              ))}
-            </select>
+            <div className="order-status-actions">
+              <select
+                id="order-status"
+                value={selectedStatus}
+                disabled={
+                  updating ||
+                  ["Delivered", "Cancelled"].includes(orderStatus)
+                }
+                onChange={(event) =>
+                  setSelectedStatus(event.target.value)
+                }
+              >
+                {availableStatuses.map((status) => (
+                  <option key={status} value={status}>
+                    {status}
+                  </option>
+                ))}
+              </select>
+
+              <button
+                type="button"
+                className="order-update-button"
+                onClick={handleStatusUpdate}
+                disabled={
+                  updating ||
+                  ["Delivered", "Cancelled"].includes(orderStatus) ||
+                  selectedStatus === orderStatus
+                }
+              >
+                {updating ? "Updating..." : "Update Status"}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Customer status information. */}
+        {isCustomer && (
+          <p>
+            You can track your order status here. Our team will
+            update it as your order progresses.
+          </p>
+        )}
+
+        {/* Admin and Customer cancellation button. */}
+        {(isAdmin || isCustomer) && orderStatus === "Processing" && (
+          <div className="order-status-controls">
+            {isCustomer && (
+              <p>
+                You can cancel this order while it is still being processed.
+              </p>
+            )}
 
             <button
               type="button"
-              className="order-update-button"
-              onClick={handleStatusUpdate}
-              disabled={
-                updating ||
-                ["Delivered", "Cancelled"].includes(orderStatus) ||
-                selectedStatus === orderStatus
-              }
+              className="order-cancel-button"
+              onClick={handleCancelOrder}
+              disabled={updating}
             >
-              {updating ? "Updating..." : "Update Status"}
+              {updating ? "Cancelling..." : "Cancel Order"}
             </button>
-
-            {orderStatus === "Processing" && (
-              <button
-                type="button"
-                className="order-cancel-button"
-                onClick={handleCancelOrder}
-                disabled={updating}
-              >
-                {updating ? "Please wait..." : "Cancel Order"}
-              </button>
-            )}
           </div>
-        </div>
+        )}
       </section>
 
-      {/* Customer and shipping information */}
+      {/* Customer information. */}
       <div className="order-information-grid">
         <section className="order-information-card">
           <div className="order-section-heading">
             <span className="order-section-icon">👤</span>
-
             <h2>Customer Information</h2>
           </div>
 
           <div className="order-information-content">
             <div>
               <span>Full Name</span>
-
               <strong>{order.fullName || "Not provided"}</strong>
             </div>
 
             <div>
               <span>Email Address</span>
-
               <strong>{order.email || "Not provided"}</strong>
             </div>
 
             <div>
               <span>Phone Number</span>
-
               <strong>{order.phone || "Not provided"}</strong>
             </div>
           </div>
         </section>
 
+        {/* Shipping address. */}
         <section className="order-information-card">
           <div className="order-section-heading">
             <span className="order-section-icon">📍</span>
-
             <h2>Shipping Address</h2>
           </div>
 
           <div className="order-information-content">
             <div>
               <span>Street Address</span>
-
               <strong>{order.address || "Not provided"}</strong>
             </div>
 
             <div>
               <span>City</span>
-
               <strong>{order.city || "Not provided"}</strong>
             </div>
 
             <div>
               <span>Postcode</span>
-
               <strong>{order.postcode || "Not provided"}</strong>
             </div>
 
             <div>
               <span>Country</span>
-
               <strong>{order.country || "Not provided"}</strong>
             </div>
           </div>
         </section>
       </div>
 
-      {/* Products included in this order */}
+      {/* Ordered products. */}
       <section className="order-products-section">
         <div className="order-section-heading">
           <span className="order-section-icon">🛍️</span>
-
           <h2>Products Ordered</h2>
         </div>
 
         <div className="order-products-list">
-          {(order.items || []).map((item) => (
+          {(order.items || []).map((item, index) => (
             <div
               className="order-product-row"
-              key={item.productId}
+              key={`${item.productId}-${index}`}
             >
               <img
                 src={item.imageUrl}
@@ -357,9 +408,7 @@ function OrderDetails() {
 
               <div className="order-product-info">
                 <h3>{item.productName}</h3>
-
                 <p>Quantity: {item.quantity}</p>
-
                 <span>{formatPrice(item.unitPrice)} each</span>
               </div>
 
@@ -371,25 +420,22 @@ function OrderDetails() {
         </div>
       </section>
 
-      {/* Order payment summary */}
+      {/* Order payment summary. */}
       <section className="order-summary-section">
         <h2>Order Summary</h2>
 
         <div className="order-summary-row">
           <span>Subtotal</span>
-
           <strong>{formatPrice(order.subtotal)}</strong>
         </div>
 
         <div className="order-summary-row">
           <span>Shipping</span>
-
           <strong>{formatPrice(order.shippingCost)}</strong>
         </div>
 
         <div className="order-summary-total">
           <span>Total</span>
-
           <strong>{formatPrice(order.total)}</strong>
         </div>
 

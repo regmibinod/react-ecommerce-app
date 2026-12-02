@@ -1,5 +1,7 @@
+/* =========================================
+   Main Navbar
+========================================= */
 
-/* Main navbar */
 .main-navbar {
   position: sticky;
   top: 0;
@@ -14,7 +16,10 @@
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
 }
 
-/* Website logo */
+/* =========================================
+   Website Logo
+========================================= */
+
 .logo h2 {
   margin: 0;
   color: #2563eb;
@@ -22,7 +27,10 @@
   font-weight: 700;
 }
 
-/* Navigation links */
+/* =========================================
+   Navigation Links
+========================================= */
+
 .nav-links {
   display: flex;
   align-items: center;
@@ -46,12 +54,14 @@
   color: #2563eb;
 }
 
-/* Categories dropdown container */
+/* =========================================
+   Categories Dropdown
+========================================= */
+
 .nav-category-item {
   position: relative;
 }
 
-/* Categories dropdown button */
 .nav-category-toggle {
   display: flex;
   align-items: center;
@@ -74,7 +84,6 @@
   color: #2563eb;
 }
 
-/* Categories dropdown menu */
 .nav-category-dropdown {
   position: absolute;
   top: 100%;
@@ -95,7 +104,6 @@
   z-index: 1100;
 }
 
-/* Dropdown links */
 .nav-category-dropdown li a {
   display: block;
   padding: 11px 18px;
@@ -114,7 +122,48 @@
   color: #2563eb;
 }
 
-/* Favourite and shopping cart icons */
+/* =========================================
+   Admin User Welcome Message
+========================================= */
+
+.nav-admin-user span {
+  display: inline-block;
+  color: #2563eb;
+  font-size: 0.9rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* =========================================
+   Admin Logout Button
+========================================= */
+
+.nav-logout-button {
+  padding: 9px 17px;
+
+  border: none;
+  border-radius: 7px;
+
+  background: #ef4444;
+  color: #ffffff;
+
+  font-family: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+
+  cursor: pointer;
+  transition: background 0.2s ease, transform 0.2s ease;
+}
+
+.nav-logout-button:hover {
+  background: #dc2626;
+  transform: translateY(-1px);
+}
+
+/* =========================================
+   Favourite and Shopping Cart Icons
+========================================= */
+
 .nav-icons {
   display: flex;
   align-items: center;
@@ -168,7 +217,10 @@
   background: #22a162;
 }
 
-/* Hide hamburger button on desktop */
+/* =========================================
+   Mobile Hamburger Button
+========================================= */
+
 .menu-toggle {
   display: none;
   border: none;
@@ -178,7 +230,10 @@
   color: #1e293b;
 }
 
-/* Tablet and mobile navigation */
+/* =========================================
+   Tablet and Mobile Navigation
+========================================= */
+
 @media (max-width: 900px) {
   .main-navbar {
     position: sticky;
@@ -245,13 +300,30 @@
     border-bottom: 1px solid #edf0f5;
   }
 
+  /* Admin welcome message on mobile */
+  .nav-admin-user span {
+    display: block;
+    padding: 13px 5px;
+    border-bottom: 1px solid #f1f5f9;
+  }
+
+  /* Logout button on mobile */
+  .nav-logout-button {
+    width: 100%;
+    margin-top: 12px;
+    padding: 12px;
+  }
+
   /* Show hamburger button */
   .menu-toggle {
     display: block;
   }
 }
 
-/* Smaller mobile screens */
+/* =========================================
+   Smaller Mobile Screens
+========================================= */
+
 @media (max-width: 480px) {
   .main-navbar {
     padding: 14px 15px;

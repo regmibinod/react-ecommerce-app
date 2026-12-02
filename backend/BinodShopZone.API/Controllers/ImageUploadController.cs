@@ -1,10 +1,13 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
+
 using BinodShopZone.API.Services;
 
 namespace BinodShopZone.API.Controllers
 {
     [ApiController]
     [Route("api/[controller]")]
+    [Authorize(Roles = "Admin")]
     public class ImageUploadController : ControllerBase
     {
         private readonly CloudinaryService _cloudinaryService;
@@ -15,7 +18,7 @@ namespace BinodShopZone.API.Controllers
             _cloudinaryService = cloudinaryService;
         }
 
-        // Upload a product image to Cloudinary.
+        // Only Admin users can upload product images.
         [HttpPost]
         public async Task<IActionResult> UploadImage(IFormFile file)
         {
@@ -26,7 +29,10 @@ namespace BinodShopZone.API.Controllers
             }
 
             // Only allow image files.
-            if (!file.ContentType.StartsWith("image/"))
+            if (string.IsNullOrWhiteSpace(file.ContentType) ||
+                !file.ContentType.StartsWith(
+                    "image/",
+                    StringComparison.OrdinalIgnoreCase))
             {
                 return BadRequest("Only image files are allowed.");
             }
@@ -48,12 +54,12 @@ namespace BinodShopZone.API.Controllers
                     imageUrl = imageUrl
                 });
             }
-            catch (Exception ex)
+            catch (Exception)
             {
+                // Avoid exposing internal server details.
                 return StatusCode(500, new
                 {
-                    message = "Image upload failed.",
-                    error = ex.Message
+                    message = "Image upload failed."
                 });
             }
         }

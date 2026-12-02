@@ -1,7 +1,9 @@
 using BinodShopZone.API.DTOs;
-using Microsoft.AspNetCore.Mvc;
 using BinodShopZone.API.Data;
 using BinodShopZone.API.Models;
+
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
 
 namespace BinodShopZone.API.Controllers
@@ -20,11 +22,11 @@ namespace BinodShopZone.API.Controllers
         }
 
         // GET: api/products
-        // Retrieve all products.
+        // Public endpoint: Anyone can retrieve all products.
         [HttpGet]
+        [AllowAnonymous]
         public async Task<IActionResult> GetAllProducts()
         {
-            // Retrieve all products from SQL Server.
             var products = await _context.Products.ToListAsync();
 
             // Convert database entities into response DTOs.
@@ -44,11 +46,11 @@ namespace BinodShopZone.API.Controllers
         }
 
         // GET: api/products/1
-        // Retrieve one product.
+        // Public endpoint: Anyone can retrieve one product.
         [HttpGet("{id}")]
+        [AllowAnonymous]
         public async Task<IActionResult> GetProductById(int id)
         {
-            // Find the product using its ID.
             var product = await _context.Products.FindAsync(id);
 
             if (product == null)
@@ -73,8 +75,9 @@ namespace BinodShopZone.API.Controllers
         }
 
         // POST: api/products
-        // Create a new product.
+        // Admin only: Create a new product.
         [HttpPost]
+        [Authorize(Roles = "Admin")]
         public async Task<IActionResult> CreateProduct(CreateProductDto productDto)
         {
             // Find the selected category in the database.
@@ -99,14 +102,12 @@ namespace BinodShopZone.API.Controllers
                 StockQuantity = productDto.StockQuantity,
                 ImageUrl = productDto.ImageUrl,
 
-                // Save the category relationship.
                 CategoryId = category.Id,
 
                 // Keep the existing category name for frontend compatibility.
                 Category = category.Name
             };
 
-            // Add the product to the database.
             await _context.Products.AddAsync(product);
 
             await _context.SaveChangesAsync();
@@ -124,7 +125,6 @@ namespace BinodShopZone.API.Controllers
                 Category = product.Category
             };
 
-            // Return 201 Created.
             return CreatedAtAction(
                 nameof(GetProductById),
                 new { id = product.Id },
@@ -133,13 +133,13 @@ namespace BinodShopZone.API.Controllers
         }
 
         // PUT: api/products/1
-        // Update an existing product.
+        // Admin only: Update an existing product.
         [HttpPut("{id}")]
+        [Authorize(Roles = "Admin")]
         public async Task<IActionResult> UpdateProduct(
             int id,
             UpdateProductDto updatedProduct)
         {
-            // Find the existing product.
             var product = await _context.Products.FindAsync(id);
 
             if (product == null)
@@ -151,7 +151,6 @@ namespace BinodShopZone.API.Controllers
             var category = await _context.Categories
                 .FindAsync(updatedProduct.CategoryId);
 
-            // Reject invalid category IDs.
             if (category == null)
             {
                 return BadRequest(new
@@ -192,11 +191,11 @@ namespace BinodShopZone.API.Controllers
         }
 
         // DELETE: api/products/1
-        // Delete an existing product.
+        // Admin only: Delete an existing product.
         [HttpDelete("{id}")]
+        [Authorize(Roles = "Admin")]
         public async Task<IActionResult> DeleteProduct(int id)
         {
-            // Find the product.
             var product = await _context.Products.FindAsync(id);
 
             if (product == null)
@@ -204,7 +203,6 @@ namespace BinodShopZone.API.Controllers
                 return NotFound();
             }
 
-            // Remove the product.
             _context.Products.Remove(product);
 
             await _context.SaveChangesAsync();

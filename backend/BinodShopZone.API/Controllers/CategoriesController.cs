@@ -1,5 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
+
 using BinodShopZone.API.Data;
 using BinodShopZone.API.Models;
 
@@ -19,8 +21,9 @@ namespace BinodShopZone.API.Controllers
         }
 
         // GET: api/Categories
-        // Retrieve all categories.
+        // Public endpoint: Anyone can view categories.
         [HttpGet]
+        [AllowAnonymous]
         public async Task<IActionResult> GetAllCategories()
         {
             var categories = await _context.Categories.ToListAsync();
@@ -29,8 +32,9 @@ namespace BinodShopZone.API.Controllers
         }
 
         // GET: api/Categories/1
-        // Retrieve a category by ID.
+        // Public endpoint: Anyone can view a category.
         [HttpGet("{id}")]
+        [AllowAnonymous]
         public async Task<IActionResult> GetCategoryById(int id)
         {
             var category = await _context.Categories.FindAsync(id);
@@ -44,8 +48,9 @@ namespace BinodShopZone.API.Controllers
         }
 
         // POST: api/Categories
-        // Create a new category.
+        // Admin only: Create a new category.
         [HttpPost]
+        [Authorize(Roles = "Admin")]
         public async Task<IActionResult> CreateCategory(Category category)
         {
             await _context.Categories.AddAsync(category);
@@ -60,8 +65,9 @@ namespace BinodShopZone.API.Controllers
         }
 
         // PUT: api/Categories/1
-        // Update an existing category.
+        // Admin only: Update an existing category.
         [HttpPut("{id}")]
+        [Authorize(Roles = "Admin")]
         public async Task<IActionResult> UpdateCategory(
             int id,
             Category updatedCategory)
@@ -83,14 +89,14 @@ namespace BinodShopZone.API.Controllers
         }
 
         // DELETE: api/Categories/1
-        // Delete a category only when it has no associated products.
+        // Admin only: Delete a category only when it has no associated products.
         [HttpDelete("{id}")]
+        [Authorize(Roles = "Admin")]
         public async Task<IActionResult> DeleteCategory(int id)
         {
             // Find the category.
             var category = await _context.Categories.FindAsync(id);
 
-            // Return 404 if the category does not exist.
             if (category == null)
             {
                 return NotFound();

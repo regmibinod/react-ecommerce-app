@@ -1,17 +1,30 @@
-
-import { NavLink } from "react-router-dom";
+import { NavLink, useNavigate } from "react-router-dom";
 import { useContext, useEffect, useState } from "react";
 
 import "../styles/navbar.css";
 
 import { CartContext } from "../context/CartContex";
 import { FavouriteContext } from "../context/FavouriteContext";
+import { useAuth } from "../context/AuthContext";
+import { useCustomerAuth } from "../context/CustomerAuthContext";
 
 import { getCategories } from "../services/productApi";
 
 function Navbar() {
+  const navigate = useNavigate();
+
   const { cart } = useContext(CartContext);
   const { favourites } = useContext(FavouriteContext);
+
+  // Get Admin authentication information.
+  const { isAuthenticated, adminUser, logout } = useAuth();
+
+  // Get Customer authentication information.
+  const {
+    isCustomerAuthenticated,
+    customerUser,
+    logoutCustomer,
+  } = useCustomerAuth();
 
   // Store categories retrieved from the backend.
   const [categories, setCategories] = useState([]);
@@ -25,7 +38,7 @@ function Navbar() {
   // Calculate the total number of items in the cart.
   const totalCartItems = cart.reduce(
     (acc, current) => acc + current.quantity,
-    0,
+    0
   );
 
   // Calculate the total number of favourite products.
@@ -36,7 +49,6 @@ function Navbar() {
     const fetchCategories = async () => {
       try {
         const data = await getCategories();
-
         setCategories(data);
       } catch (error) {
         console.error("Error fetching navbar categories:", error);
@@ -50,6 +62,20 @@ function Navbar() {
   const closeMenu = () => {
     setMenuOpen(false);
     setCategoriesOpen(false);
+  };
+
+  // Log out the Admin and return to the storefront.
+  const handleAdminLogout = () => {
+    logout();
+    closeMenu();
+    navigate("/", { replace: true });
+  };
+
+  // Log out the Customer and return to the storefront.
+  const handleCustomerLogout = () => {
+    logoutCustomer();
+    closeMenu();
+    navigate("/", { replace: true });
   };
 
   return (
@@ -122,11 +148,73 @@ function Navbar() {
           </NavLink>
         </li>
 
-        <li>
-          <NavLink to="/admin" onClick={closeMenu}>
-            Admin Demo
-          </NavLink>
-        </li>
+        {/* Customer authentication navigation */}
+        {isCustomerAuthenticated ? (
+          <>
+            <li className="nav-admin-user">
+              <span>
+                Welcome, {customerUser?.fullName || "Customer"}
+              </span>
+            </li>
+
+            <li>
+              <button
+                type="button"
+                className="nav-logout-button"
+                onClick={handleCustomerLogout}
+              >
+                Logout
+              </button>
+            </li>
+          </>
+        ) : (
+          <>
+            <li>
+              <NavLink to="/customer/login" onClick={closeMenu}>
+                Customer Sign In
+              </NavLink>
+            </li>
+
+            <li>
+              <NavLink to="/customer/register" onClick={closeMenu}>
+                Register
+              </NavLink>
+            </li>
+          </>
+        )}
+
+        {/* Admin authentication navigation */}
+        {isAuthenticated ? (
+          <>
+            <li>
+              <NavLink to="/admin" onClick={closeMenu}>
+                Admin Dashboard
+              </NavLink>
+            </li>
+
+            <li className="nav-admin-user">
+              <span>
+                Welcome, {adminUser?.fullName || "Admin"}
+              </span>
+            </li>
+
+            <li>
+              <button
+                type="button"
+                className="nav-logout-button"
+                onClick={handleAdminLogout}
+              >
+                Admin Logout
+              </button>
+            </li>
+          </>
+        ) : (
+          <li>
+            <NavLink to="/admin/login" onClick={closeMenu}>
+              Admin Demo
+            </NavLink>
+          </li>
+        )}
       </ul>
 
       {/* Favourite and shopping cart icons */}
@@ -150,7 +238,9 @@ function Navbar() {
       <button
         className="menu-toggle"
         onClick={() => setMenuOpen((previous) => !previous)}
-        aria-label={menuOpen ? "Close navigation menu" : "Open navigation menu"}
+        aria-label={
+          menuOpen ? "Close navigation menu" : "Open navigation menu"
+        }
         aria-expanded={menuOpen}
       >
         {menuOpen ? "✕" : "☰"}

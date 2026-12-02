@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
 
 using BinodShopZone.API.Data;
@@ -39,8 +40,9 @@ namespace BinodShopZone.API.Controllers
         }
 
         // GET: api/PromotionBanners
-        // Retrieve all banners for administration.
+        // Public endpoint: Retrieve all banners.
         [HttpGet]
+        [AllowAnonymous]
         public async Task<ActionResult<IEnumerable<PromotionBannerResponseDto>>>
             GetPromotionBanners()
         {
@@ -53,8 +55,9 @@ namespace BinodShopZone.API.Controllers
         }
 
         // GET: api/PromotionBanners/active
-        // Retrieve only active banners for the customer homepage.
+        // Public endpoint: Retrieve active banners for the homepage.
         [HttpGet("active")]
+        [AllowAnonymous]
         public async Task<ActionResult<IEnumerable<PromotionBannerResponseDto>>>
             GetActivePromotionBanners()
         {
@@ -68,8 +71,9 @@ namespace BinodShopZone.API.Controllers
         }
 
         // GET: api/PromotionBanners/5
-        // Retrieve one banner by its ID.
+        // Public endpoint: Retrieve one banner by ID.
         [HttpGet("{id}")]
+        [AllowAnonymous]
         public async Task<ActionResult<PromotionBannerResponseDto>>
             GetPromotionBanner(int id)
         {
@@ -88,8 +92,9 @@ namespace BinodShopZone.API.Controllers
         }
 
         // POST: api/PromotionBanners
-        // Create a new promotional banner.
+        // Admin only: Create a new promotional banner.
         [HttpPost]
+        [Authorize(Roles = "Admin")]
         public async Task<ActionResult<PromotionBannerResponseDto>>
             CreatePromotionBanner(CreatePromotionBannerDto dto)
         {
@@ -120,8 +125,9 @@ namespace BinodShopZone.API.Controllers
         }
 
         // PUT: api/PromotionBanners/5
-        // Update an existing promotional banner.
+        // Admin only: Update an existing promotional banner.
         [HttpPut("{id}")]
+        [Authorize(Roles = "Admin")]
         public async Task<IActionResult> UpdatePromotionBanner(
             int id,
             UpdatePromotionBannerDto dto)
@@ -153,8 +159,9 @@ namespace BinodShopZone.API.Controllers
         }
 
         // DELETE: api/PromotionBanners/5
-        // Delete a promotional banner.
+        // Admin only: Delete a promotional banner.
         [HttpDelete("{id}")]
+        [Authorize(Roles = "Admin")]
         public async Task<IActionResult> DeletePromotionBanner(int id)
         {
             var banner = await _context.PromotionBanners

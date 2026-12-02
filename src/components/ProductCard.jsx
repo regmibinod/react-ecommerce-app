@@ -87,9 +87,7 @@ function ProductCard({ product }) {
           </div>
         )}
 
-        <p className="product-description">{product.description}</p>
-
-        {/* Display a noticeable stock availability badge. */}
+        {/* Display product stock availability. */}
         <div className="product-stock">
           <span
             className={`stock-badge ${stockStatus}`}

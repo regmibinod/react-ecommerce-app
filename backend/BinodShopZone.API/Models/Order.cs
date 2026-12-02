@@ -7,6 +7,13 @@ namespace BinodShopZone.API.Models
         // Unique database identifier for each order.
         public int Id { get; set; }
 
+        // Customer account ownership.
+        // Nullable to support guest checkout.
+        public string? UserId { get; set; }
+
+        // Navigation property connecting the order to its customer account.
+        public ApplicationUser? User { get; set; }
+
         // Customer contact information.
         [Required]
         [StringLength(100)]

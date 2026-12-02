@@ -109,6 +109,88 @@
   line-height: 1.9;
 }
 
+/* =========================================
+   Product Stock Availability
+========================================= */
+
+.product-details .product-stock {
+  display: flex;
+  align-items: center;
+  margin-bottom: 28px;
+}
+
+/* Common stock badge styling */
+.product-details .stock-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 12px;
+  border-radius: 20px;
+  font-size: 0.78rem;
+  font-weight: 750;
+  letter-spacing: 0.2px;
+}
+
+/* Green badge: More than 10 items available */
+.product-details .stock-badge--available {
+  background: #dcfce7;
+  color: #166534;
+  border: 1px solid #bbf7d0;
+}
+
+.product-details .stock-badge--available::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: #16a34a;
+}
+
+/* Orange badge: 1–10 items remaining */
+.product-details .stock-badge--low {
+  background: #ffedd5;
+  color: #9a3412;
+  border: 1px solid #fed7aa;
+}
+
+.product-details .stock-badge--low::before {
+  content: "!";
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: #ea580c;
+  color: #ffffff;
+  font-size: 0.65rem;
+  font-weight: 800;
+}
+
+/* Red badge: No items available */
+.product-details .stock-badge--out {
+  background: #fee2e2;
+  color: #991b1b;
+  border: 1px solid #fecaca;
+}
+
+.product-details .stock-badge--out::before {
+  content: "×";
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: #dc2626;
+  color: #ffffff;
+  font-size: 0.85rem;
+  font-weight: 800;
+}
+
 /* Quantity selector */
 .pd-quantity-section {
   display: flex;

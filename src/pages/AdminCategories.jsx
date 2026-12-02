@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+
 import {
   getCategories,
   createCategory,
@@ -20,6 +21,9 @@ function AdminCategories() {
   // Control the category form.
   const [showForm, setShowForm] = useState(false);
   const [editingCategory, setEditingCategory] = useState(null);
+
+  // Reference to the category form for automatic scrolling.
+  const formSectionRef = useRef(null);
 
   // Store category form values.
   const [formData, setFormData] = useState({
@@ -62,6 +66,22 @@ function AdminCategories() {
     fetchCategories();
   }, []);
 
+  // Automatically scroll to the form whenever it becomes visible.
+  useEffect(() => {
+    if (!showForm) return;
+
+    // Wait until React has rendered the form before scrolling.
+    const scrollTimer = setTimeout(() => {
+      formSectionRef.current?.scrollIntoView({
+        behavior: "smooth",
+        block: "start",
+      });
+    }, 100);
+
+    // Clean up the timer when necessary.
+    return () => clearTimeout(scrollTimer);
+  }, [showForm, editingCategory]);
+
   // Update form values when the user types.
   const handleChange = (event) => {
     const { name, value } = event.target;
@@ -81,12 +101,14 @@ function AdminCategories() {
     // Only allow image files.
     if (!file.type.startsWith("image/")) {
       setFormError("Please select a valid image file.");
+      event.target.value = "";
       return;
     }
 
     // Limit image size to 5 MB.
     if (file.size > 5 * 1024 * 1024) {
       setFormError("Image size must not exceed 5 MB.");
+      event.target.value = "";
       return;
     }
 
@@ -222,7 +244,7 @@ function AdminCategories() {
   // Delete an existing category.
   const handleDelete = async (category) => {
     const confirmed = window.confirm(
-      `Are you sure you want to delete "${category.name}"?`,
+      `Are you sure you want to delete "${category.name}"?`
     );
 
     if (!confirmed) return;
@@ -234,7 +256,7 @@ function AdminCategories() {
       await deleteCategory(category.id);
 
       setSuccessMessage(
-        `"${category.name}" was deleted successfully.`,
+        `"${category.name}" was deleted successfully.`
       );
 
       // Refresh the category list.
@@ -296,15 +318,23 @@ function AdminCategories() {
 
       {/* Add and edit category form */}
       {showForm && (
-        <section className="category-form-section">
+        <section
+          ref={formSectionRef}
+          className="category-form-section"
+          style={{ scrollMarginTop: "100px" }}
+        >
           <div className="category-form-heading">
             <div>
               <h2>
-                {editingCategory ? "Edit Category" : "Add New Category"}
+                {editingCategory
+                  ? `Editing Category: ${editingCategory.name}`
+                  : "Add New Category"}
               </h2>
 
               <p>
-                Enter the category details below.
+                {editingCategory
+                  ? "You are currently editing this category. Make your changes and select Update Category to save them."
+                  : "Enter the category details below."}
               </p>
             </div>
 

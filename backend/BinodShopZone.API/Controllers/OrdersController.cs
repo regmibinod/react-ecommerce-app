@@ -1,8 +1,12 @@
 using BinodShopZone.API.Data;
 using BinodShopZone.API.DTOs.Orders;
 using BinodShopZone.API.Models;
+
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
+
+using System.Security.Claims;
 
 namespace BinodShopZone.API.Controllers
 {
@@ -20,8 +24,9 @@ namespace BinodShopZone.API.Controllers
         }
 
         // POST: api/orders
-        // Create a new customer order.
+        // Customers can place orders with or without an account.
         [HttpPost]
+        [AllowAnonymous]
         public async Task<IActionResult> CreateOrder(CreateOrderDto orderDto)
         {
             // Start a database transaction so all order changes succeed or fail together.
@@ -39,6 +44,25 @@ namespace BinodShopZone.API.Controllers
                     {
                         message = "Duplicate products are not allowed in the same order."
                     });
+                }
+
+                // Retrieve the authenticated customer's ID if they are logged in.
+                // Never accept the customer ID from the frontend request.
+                string? customerId = null;
+
+                if (User.Identity?.IsAuthenticated == true)
+                {
+                    customerId =
+                        User.FindFirstValue(ClaimTypes.NameIdentifier)
+                        ?? User.FindFirstValue("sub");
+
+                    if (string.IsNullOrEmpty(customerId))
+                    {
+                        return Unauthorized(new
+                        {
+                            message = "Unable to identify your customer account."
+                        });
+                    }
                 }
 
                 // Retrieve all requested products from SQL Server.
@@ -107,6 +131,10 @@ namespace BinodShopZone.API.Controllers
                 // Create the main order record.
                 var order = new Order
                 {
+                    // Associate the order with the authenticated customer.
+                    // This remains null for guest checkout.
+                    UserId = customerId,
+
                     FullName = orderDto.FullName,
                     Email = orderDto.Email,
                     Phone = orderDto.Phone,
@@ -154,8 +182,9 @@ namespace BinodShopZone.API.Controllers
         }
 
         // GET: api/orders
-        // Retrieve all customer orders.
+        // Admin only: Retrieve all customer orders.
         [HttpGet]
+        [Authorize(Roles = "Admin")]
         public async Task<IActionResult> GetAllOrders()
         {
             var orders = await _context.Orders
@@ -170,9 +199,185 @@ namespace BinodShopZone.API.Controllers
             return Ok(orderResponses);
         }
 
+        // GET: api/orders/my-orders
+        // Customer only: Retrieve orders belonging to the logged-in customer.
+        [HttpGet("my-orders")]
+        [Authorize(Roles = "Customer")]
+        public async Task<IActionResult> GetMyOrders()
+        {
+            // Retrieve the authenticated customer's ID from their JWT.
+            string? customerId =
+                User.FindFirstValue(ClaimTypes.NameIdentifier)
+                ?? User.FindFirstValue("sub");
+
+            if (string.IsNullOrEmpty(customerId))
+            {
+                return Unauthorized(new
+                {
+                    message = "Unable to identify your customer account."
+                });
+            }
+
+            // Only retrieve orders belonging to this customer.
+            var orders = await _context.Orders
+                .Include(order => order.Items)
+                .Where(order => order.UserId == customerId)
+                .OrderByDescending(order => order.OrderDate)
+                .ToListAsync();
+
+            var orderResponses = orders
+                .Select(MapOrderToResponse)
+                .ToList();
+
+            return Ok(orderResponses);
+        }
+
+        // GET: api/orders/my-orders/1
+        // Customer only: Retrieve one of their own orders.
+        [HttpGet("my-orders/{id:int}")]
+        [Authorize(Roles = "Customer")]
+        public async Task<IActionResult> GetMyOrderById(int id)
+        {
+            // Retrieve the authenticated customer's ID from their JWT.
+            string? customerId =
+                User.FindFirstValue(ClaimTypes.NameIdentifier)
+                ?? User.FindFirstValue("sub");
+
+            if (string.IsNullOrEmpty(customerId))
+            {
+                return Unauthorized(new
+                {
+                    message = "Unable to identify your customer account."
+                });
+            }
+
+            // Find the requested order only if it belongs to this customer.
+            var order = await _context.Orders
+                .Include(order => order.Items)
+                .FirstOrDefaultAsync(order =>
+                    order.Id == id &&
+                    order.UserId == customerId
+                );
+
+            // Do not reveal whether another customer's order exists.
+            if (order == null)
+            {
+                return NotFound(new
+                {
+                    message = "Order not found."
+                });
+            }
+
+            return Ok(MapOrderToResponse(order));
+        }
+
+        // PUT: api/orders/my-orders/1/cancel
+        // Customer only: Cancel their own Processing order.
+        [HttpPut("my-orders/{id:int}/cancel")]
+        [Authorize(Roles = "Customer")]
+        public async Task<IActionResult> CancelMyOrder(int id)
+        {
+            // Retrieve the authenticated customer's ID from their JWT.
+            string? customerId =
+                User.FindFirstValue(ClaimTypes.NameIdentifier)
+                ?? User.FindFirstValue("sub");
+
+            if (string.IsNullOrEmpty(customerId))
+            {
+                return Unauthorized(new
+                {
+                    message = "Unable to identify your customer account."
+                });
+            }
+
+            // Start a transaction because cancellation also restores product stock.
+            await using var transaction =
+                await _context.Database.BeginTransactionAsync();
+
+            try
+            {
+                // Retrieve the order only if it belongs to this customer.
+                var order = await _context.Orders
+                    .Include(order => order.Items)
+                    .FirstOrDefaultAsync(order =>
+                        order.Id == id &&
+                        order.UserId == customerId
+                    );
+
+                // Do not reveal another customer's order.
+                if (order == null)
+                {
+                    return NotFound(new
+                    {
+                        message = "Order not found."
+                    });
+                }
+
+                // Customers can only cancel Processing orders.
+                if (order.Status != "Processing")
+                {
+                    return BadRequest(new
+                    {
+                        message = "Only Processing orders can be cancelled."
+                    });
+                }
+
+                // Retrieve all products belonging to the order.
+                var productIds = order.Items
+                    .Select(item => item.ProductId)
+                    .Distinct()
+                    .ToList();
+
+                var products = await _context.Products
+                    .Where(product => productIds.Contains(product.Id))
+                    .ToListAsync();
+
+                // Make sure every product can be found before restoring stock.
+                if (products.Count != productIds.Count)
+                {
+                    return BadRequest(new
+                    {
+                        message = "One or more products could not be found. Order cancellation could not be completed."
+                    });
+                }
+
+                // Restore the purchased quantities to product inventory.
+                foreach (var item in order.Items)
+                {
+                    var product = products.First(
+                        product => product.Id == item.ProductId
+                    );
+
+                    product.StockQuantity += item.Quantity;
+                }
+
+                // Update the order status.
+                order.Status = "Cancelled";
+
+                // Save the order status and restored stock together.
+                await _context.SaveChangesAsync();
+
+                // Commit the transaction after successful saving.
+                await transaction.CommitAsync();
+
+                return Ok(MapOrderToResponse(order));
+            }
+            catch (Exception)
+            {
+                // Roll back both order status and stock changes if anything fails.
+                await transaction.RollbackAsync();
+
+                return StatusCode(500, new
+                {
+                    message = "Unable to cancel your order. Please try again."
+                });
+            }
+        }
+
         // GET: api/orders/1
-        // Retrieve one customer order.
-        [HttpGet("{id}")]
+        // Admin only: Retrieve one customer order.
+        [HttpGet("{id:int}")]
+        [Authorize(Roles = "Admin")]
         public async Task<IActionResult> GetOrderById(int id)
         {
             var order = await _context.Orders
@@ -191,8 +396,9 @@ namespace BinodShopZone.API.Controllers
         }
 
         // PUT: api/orders/1/status
-        // Update an order's status.
-        [HttpPut("{id}/status")]
+        // Admin only: Update an order's status.
+        [HttpPut("{id:int}/status")]
+        [Authorize(Roles = "Admin")]
         public async Task<IActionResult> UpdateOrderStatus(
             int id,
             OrderStatusUpdateDto statusDto)
@@ -280,20 +486,20 @@ namespace BinodShopZone.API.Controllers
                         .Where(product => productIds.Contains(product.Id))
                         .ToListAsync();
 
-                    // Restore the quantity purchased in each order item.
+                    // Restore only if all required products still exist.
+                    if (products.Count != productIds.Count)
+                    {
+                        return BadRequest(new
+                        {
+                            message = "One or more products could not be found. Stock could not be restored."
+                        });
+                    }
+
                     foreach (var item in order.Items)
                     {
-                        var product = products.FirstOrDefault(
+                        var product = products.First(
                             product => product.Id == item.ProductId
                         );
-
-                        if (product == null)
-                        {
-                            return BadRequest(new
-                            {
-                                message = $"Product {item.ProductId} could not be found. Stock could not be restored."
-                            });
-                        }
 
                         product.StockQuantity += item.Quantity;
                     }

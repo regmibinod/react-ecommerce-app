@@ -41,16 +41,29 @@ function ProductDetails() {
     fetchProduct();
   }, [id]);
 
-  // Get the available stock quantity.
-  const stock = product?.stock ?? 10;
+  // Get the actual available stock quantity safely.
+  const stock = Number(product?.stock ?? 0);
 
-  // Determine whether the product is available.
-  const isOutOfStock = stock === 0;
-  const isLowStock = stock > 0 && stock <= 5;
+  // Prevent invalid or negative stock values from being treated as available.
+  const availableStock =
+    Number.isFinite(stock) && stock > 0 ? stock : 0;
+
+  // Determine the product's stock availability.
+  const isOutOfStock = availableStock === 0;
+  const isLowStock = availableStock > 0 && availableStock <= 10;
+
+  // Select the same stock badge classes used in ProductCard.jsx.
+  const stockStatus = isOutOfStock
+    ? "stock-badge--out"
+    : isLowStock
+      ? "stock-badge--low"
+      : "stock-badge--available";
 
   // Increase quantity without exceeding available stock.
   const increaseQuantity = () => {
-    setQuantity((previous) => Math.min(stock, previous + 1));
+    setQuantity((previous) =>
+      Math.min(availableStock, previous + 1),
+    );
   };
 
   // Prevent the quantity from going below one.
@@ -60,7 +73,7 @@ function ProductDetails() {
 
   // Add the selected quantity to the shopping cart.
   const handleAddToCart = () => {
-    if (!product || isOutOfStock || quantity > stock) {
+    if (!product || isOutOfStock || quantity > availableStock) {
       return;
     }
 
@@ -121,19 +134,18 @@ function ProductDetails() {
 
           <p className="pd-description">{product.description}</p>
 
-          {/* Display available inventory. */}
-          <div className="pd-stock">
-            {isOutOfStock ? (
-              <span className="stock-out">Out of Stock</span>
-            ) : isLowStock ? (
-              <span className="stock-low">
-                Only {stock} units left!
-              </span>
-            ) : (
-              <span className="stock-available">
-                In Stock ({stock} available)
-              </span>
-            )}
+          {/* Display stock using the same badge styling as ProductCard. */}
+          <div className="product-stock">
+            <span
+              className={`stock-badge ${stockStatus}`}
+              role="status"
+            >
+              {isOutOfStock
+                ? "Out of Stock"
+                : isLowStock
+                  ? `Only ${availableStock} Left`
+                  : `In Stock (${availableStock} available)`}
+            </span>
           </div>
 
           {/* Quantity selection */}
@@ -155,7 +167,9 @@ function ProductDetails() {
               <button
                 type="button"
                 onClick={increaseQuantity}
-                disabled={isOutOfStock || quantity >= stock}
+                disabled={
+                  isOutOfStock || quantity >= availableStock
+                }
                 aria-label="Increase quantity"
               >
                 +

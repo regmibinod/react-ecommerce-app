@@ -8,13 +8,27 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- Existing Cloudinary integration -->
     <PackageReference Include="CloudinaryDotNet" Version="1.29.3" />
+
+    <!-- ASP.NET Core OpenAPI -->
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="11.0.0" />
+
+    <!-- Entity Framework Core -->
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="11.0.0">
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
       <PrivateAssets>all</PrivateAssets>
     </PackageReference>
+
     <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="11.0.0" />
+
+    <!-- ASP.NET Core Identity for user and role management -->
+    <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="11.0.0" />
+
+    <!-- JWT Bearer authentication -->
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="11.0.0" />
+
+    <!-- Swagger -->
     <PackageReference Include="Swashbuckle.AspNetCore" Version="11.0.1" />
   </ItemGroup>
 

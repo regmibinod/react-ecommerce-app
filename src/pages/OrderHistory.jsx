@@ -2,9 +2,14 @@ import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 
 import "../styles/orderhistory.css";
-import { getOrders } from "../services/orderApi";
+
+import { getMyOrders } from "../services/orderApi";
+import { useCustomerAuth } from "../context/CustomerAuthContext";
 
 function OrderHistory() {
+  // Check whether a customer is authenticated.
+  const { isCustomerAuthenticated } = useCustomerAuth();
+
   // Store orders retrieved from the backend.
   const [orders, setOrders] = useState([]);
 
@@ -12,19 +17,27 @@ function OrderHistory() {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
 
-  // Retrieve orders from the backend when the page loads.
+  // Retrieve only the logged-in customer's orders.
   useEffect(() => {
     const fetchOrders = async () => {
+      // Do not request customer orders if the user is not logged in.
+      if (!isCustomerAuthenticated) {
+        setOrders([]);
+        setIsLoading(false);
+        return;
+      }
+
       try {
         setIsLoading(true);
         setError("");
 
-        const data = await getOrders();
+        // The Customer API automatically attaches the Customer JWT.
+        const data = await getMyOrders();
 
         // Store the orders returned by the backend.
         setOrders(Array.isArray(data) ? data : []);
       } catch (error) {
-        console.error("Unable to retrieve orders:", error);
+        console.error("Unable to retrieve customer orders:", error);
 
         setError(
           error.response?.data?.message ||
@@ -36,14 +49,14 @@ function OrderHistory() {
     };
 
     fetchOrders();
-  }, []);
+  }, [isCustomerAuthenticated]);
 
   // Format currency using New Zealand dollars.
   const formatPrice = (price) => {
     return new Intl.NumberFormat("en-NZ", {
       style: "currency",
       currency: "NZD",
-    }).format(Number(price));
+    }).format(Number(price || 0));
   };
 
   // Display a friendly date for each order.
@@ -75,13 +88,41 @@ function OrderHistory() {
     }
   };
 
+  // Display a sign-in message for customers who are not authenticated.
+  if (!isCustomerAuthenticated) {
+    return (
+      <div className="order-history">
+        <div className="order-history-empty">
+          <div className="order-empty-icon">🔐</div>
+
+          <h1>Sign In to View Your Orders</h1>
+
+          <p>
+            Please sign in to your customer account to view
+            your order history and track your purchases.
+          </p>
+
+          <Link
+            to="/customer/login"
+            className="order-history-button"
+          >
+            Customer Sign In
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
   // Display a loading message while retrieving orders.
   if (isLoading) {
     return (
       <div className="order-history">
         <div className="order-history-empty">
           <h2>Loading your orders...</h2>
-          <p>Please wait while we retrieve your order history.</p>
+
+          <p>
+            Please wait while we retrieve your order history.
+          </p>
         </div>
       </div>
     );
@@ -121,7 +162,10 @@ function OrderHistory() {
             Start shopping to see your purchases here.
           </p>
 
-          <Link to="/products" className="order-history-button">
+          <Link
+            to="/products"
+            className="order-history-button"
+          >
             Start Shopping
           </Link>
         </div>
@@ -141,13 +185,17 @@ function OrderHistory() {
         </p>
       </div>
 
-      {/* Display all orders retrieved from the backend. */}
+      {/* Display the authenticated customer's orders. */}
       <div className="order-history-list">
         {orders.map((order) => {
           const status = order.status || "Processing";
+          const orderItems = order.items || [];
 
           return (
-            <article className="order-history-card" key={order.id}>
+            <article
+              className="order-history-card"
+              key={order.id}
+            >
               {/* Order header */}
               <div className="order-card-header">
                 <div>
@@ -181,8 +229,8 @@ function OrderHistory() {
                   </span>
 
                   <p>
-                    {order.items.length}{" "}
-                    {order.items.length === 1 ? "item" : "items"}
+                    {orderItems.length}{" "}
+                    {orderItems.length === 1 ? "item" : "items"}
                   </p>
                 </div>
 
@@ -201,10 +249,10 @@ function OrderHistory() {
               <div className="order-products">
                 <h3>Products Ordered</h3>
 
-                {order.items.map((item) => (
+                {orderItems.map((item, index) => (
                   <div
                     className="order-product-item"
-                    key={item.productId}
+                    key={`${item.productId}-${index}`}
                   >
                     <img
                       src={item.imageUrl}
@@ -243,7 +291,10 @@ function OrderHistory() {
 
       {/* Continue shopping */}
       <div className="order-history-actions">
-        <Link to="/products" className="order-history-button">
+        <Link
+          to="/products"
+          className="order-history-button"
+        >
           Continue Shopping
         </Link>
       </div>

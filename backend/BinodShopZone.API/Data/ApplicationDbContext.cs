@@ -1,9 +1,13 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
+
 using BinodShopZone.API.Models;
 
 namespace BinodShopZone.API.Data
 {
-    public class ApplicationDbContext : DbContext
+    // IdentityDbContext manages user accounts and roles.
+    // Our existing ecommerce database tables remain in this context.
+    public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
     {
         // Constructor receives database configuration from ASP.NET Core.
         public ApplicationDbContext(
@@ -30,6 +34,7 @@ namespace BinodShopZone.API.Data
         // Configure database relationships and properties.
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
+            // Configure ASP.NET Core Identity tables first.
             base.OnModelCreating(modelBuilder);
 
             // Configure product price to support two decimal places.
@@ -57,6 +62,16 @@ namespace BinodShopZone.API.Data
             modelBuilder.Entity<Order>()
                 .Property(o => o.Total)
                 .HasPrecision(18, 2);
+
+            // Configure optional customer account relationship:
+            // One customer can have multiple orders.
+            // An order can also belong to a guest checkout.
+            modelBuilder.Entity<Order>()
+                .HasOne(o => o.User)
+                .WithMany()
+                .HasForeignKey(o => o.UserId)
+                .IsRequired(false)
+                .OnDelete(DeleteBehavior.SetNull);
 
             // Configure order item financial properties.
             modelBuilder.Entity<OrderItem>()

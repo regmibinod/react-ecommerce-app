@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import "../styles/adminproducts.css";
 
 import {
@@ -26,6 +26,9 @@ function AdminProducts() {
   // Control the add/edit form.
   const [showForm, setShowForm] = useState(false);
   const [editingProduct, setEditingProduct] = useState(null);
+
+  // Reference to the product form for automatic scrolling.
+  const formSectionRef = useRef(null);
 
   // Store product information.
   const [formData, setFormData] = useState({
@@ -63,7 +66,9 @@ function AdminProducts() {
         setCategories(categoryData);
       } catch (error) {
         console.error("Error fetching admin data:", error);
-        setError("Failed to load products or categories. Please try again.");
+        setError(
+          "Failed to load products or categories. Please try again."
+        );
       } finally {
         setLoading(false);
       }
@@ -71,6 +76,22 @@ function AdminProducts() {
 
     fetchData();
   }, []);
+
+  // Automatically scroll to the form whenever it becomes visible.
+  useEffect(() => {
+    if (!showForm) return;
+
+    // Wait until React has rendered the form before scrolling.
+    const scrollTimer = setTimeout(() => {
+      formSectionRef.current?.scrollIntoView({
+        behavior: "smooth",
+        block: "start",
+      });
+    }, 100);
+
+    // Clean up the timer if the component changes or unmounts.
+    return () => clearTimeout(scrollTimer);
+  }, [showForm, editingProduct]);
 
   // Release the previous preview URL to avoid unnecessary memory usage.
   useEffect(() => {
@@ -160,7 +181,7 @@ function AdminProducts() {
     const matchingCategory = categories.find(
       (category) =>
         category.name.toLowerCase() ===
-        product.category?.toLowerCase(),
+        product.category?.toLowerCase()
     );
 
     setFormData({
@@ -168,7 +189,7 @@ function AdminProducts() {
       price: String(product.price),
       description: product.description,
       categoryId: String(
-        product.categoryId ?? matchingCategory?.id ?? "",
+        product.categoryId ?? matchingCategory?.id ?? ""
       ),
       image: product.image,
       stock: String(product.stock ?? 10),
@@ -246,7 +267,7 @@ function AdminProducts() {
       stock < 0
     ) {
       setFormError(
-        "Stock quantity must be a non-negative whole number.",
+        "Stock quantity must be a non-negative whole number."
       );
       return;
     }
@@ -294,8 +315,8 @@ function AdminProducts() {
           previousProducts.map((product) =>
             product.id === savedProduct.id
               ? savedProduct
-              : product,
-          ),
+              : product
+          )
         );
 
         setSuccessMessage("Product updated successfully!");
@@ -323,7 +344,7 @@ function AdminProducts() {
         error.response?.data?.title ||
           error.response?.data?.message ||
           error.message ||
-          "Unable to save product.",
+          "Unable to save product."
       );
     } finally {
       setSaving(false);
@@ -333,7 +354,7 @@ function AdminProducts() {
   // Delete a product from the database after confirmation.
   const handleDelete = async (productId) => {
     const confirmed = window.confirm(
-      "Are you sure you want to delete this product?",
+      "Are you sure you want to delete this product?"
     );
 
     if (!confirmed) return;
@@ -344,8 +365,8 @@ function AdminProducts() {
       // Remove the deleted product from React state.
       setProducts((previousProducts) =>
         previousProducts.filter(
-          (product) => product.id !== productId,
-        ),
+          (product) => product.id !== productId
+        )
       );
 
       setSuccessMessage("Product deleted successfully!");
@@ -357,7 +378,7 @@ function AdminProducts() {
         error.response?.data?.title ||
           error.response?.data?.message ||
           error.message ||
-          "Unable to delete product.",
+          "Unable to delete product."
       );
     }
   };
@@ -425,10 +446,23 @@ function AdminProducts() {
 
       {/* Add and edit product form. */}
       {showForm && (
-        <section className="admin-product-form-section">
+        <section
+          ref={formSectionRef}
+          className="admin-product-form-section"
+          style={{ scrollMarginTop: "100px" }}
+        >
           <h2>
-            {editingProduct ? "Edit Product" : "Add New Product"}
+            {editingProduct
+              ? `Editing Product: ${editingProduct.title}`
+              : "Add New Product"}
           </h2>
+
+          {editingProduct && (
+            <p className="admin-editing-notice" role="status">
+              You are currently editing this product. Make your changes
+              and select Update Product to save them.
+            </p>
+          )}
 
           <form onSubmit={handleSubmit}>
             <div>
