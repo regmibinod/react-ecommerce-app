@@ -18,15 +18,11 @@ import ProductDetails from "./pages/ProductDetails";
 import Checkout from "./pages/Checkout";
 import OrderConfirmation from "./pages/OrderConfirmation";
 import OrderHistory from "./pages/OrderHistory";
-
-// IMPORTANT: Match the actual filename casing.
-import OrderDetails from "./pages/orderdetails";
-
+import OrderDetails from "./pages/OrderDetails";
 import AdminLogin from "./pages/AdminLogin";
 import CustomerRegister from "./pages/CustomerRegister";
 import CustomerLogin from "./pages/CustomerLogin";
 import CustomerProfile from "./pages/CustomerProfile";
-
 import AdminDashboard from "./pages/AdminDashboard";
 import AdminOrders from "./pages/AdminOrders";
 import AdminProducts from "./pages/AdminProducts";

@@ -1,3 +1,4 @@
+
 import { useState, useEffect } from "react";
 import { useParams, Link } from "react-router-dom";
 
@@ -26,60 +27,93 @@ function OrderDetails() {
   const isCustomer = isCustomerAuthenticated;
   const isAdmin = !isCustomer && isAdminAuthenticated;
 
+  // Store the retrieved order.
   const [order, setOrder] = useState(null);
+
+  // Store the status selected by the Admin.
   const [selectedStatus, setSelectedStatus] = useState("Processing");
+
+  // Track loading, updating and error states.
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [updating, setUpdating] = useState(false);
 
+  // Display success messages after order actions.
+  const [successMessage, setSuccessMessage] = useState("");
+
+  // Allow customers to retry a failed request.
+  const [retryCount, setRetryCount] = useState(0);
+
   // Retrieve the order using the correct authenticated API.
   useEffect(() => {
+    let isActive = true;
+
     const fetchOrder = async () => {
+      if (!id || !Number.isInteger(Number(id)) || Number(id) <= 0) {
+        setError("Invalid order number.");
+        setLoading(false);
+        return;
+      }
+
+      if (!isCustomer && !isAdmin) {
+        setError("Please sign in to view this order.");
+        setLoading(false);
+        return;
+      }
+
       try {
         setLoading(true);
         setError("");
-
-        // TEMPORARY DIAGNOSTIC: Check authentication states.
-        console.log("Order Details Authentication:", {
-          isAdminAuthenticated,
-          isCustomerAuthenticated,
-          isAdmin,
-          isCustomer,
-        });
+        setSuccessMessage("");
 
         let orderData;
 
+        // Customers can only retrieve their own orders.
         if (isCustomer) {
           orderData = await getMyOrderById(Number(id));
-        } else if (isAdmin) {
-          orderData = await getOrderById(Number(id));
         } else {
-          setError("Please sign in to view this order.");
-          return;
+          // Admins can retrieve all orders.
+          orderData = await getOrderById(Number(id));
         }
 
-        setOrder(orderData);
-        setSelectedStatus(orderData.status || "Processing");
+        if (isActive) {
+          setOrder(orderData);
+          setSelectedStatus(orderData.status || "Processing");
+        }
       } catch (error) {
         console.error("Unable to retrieve order:", error);
 
-        setError(
-          error.response?.data?.message ||
-            "Unable to retrieve this order. Please try again."
-        );
+        if (isActive) {
+          setError(
+            error.response?.data?.message ||
+              error.response?.data?.title ||
+              "Unable to retrieve this order. Please try again."
+          );
+        }
       } finally {
-        setLoading(false);
+        if (isActive) {
+          setLoading(false);
+        }
       }
     };
 
     fetchOrder();
+
+    // Prevent state updates after leaving the page.
+    return () => {
+      isActive = false;
+    };
   }, [
     id,
     isAdmin,
     isCustomer,
-    isAdminAuthenticated,
-    isCustomerAuthenticated,
+    retryCount,
   ]);
+
+  // Retry loading the order without refreshing the application.
+  const handleRetry = () => {
+    setRetryCount((previousCount) => previousCount + 1);
+  };
 
   // Format prices using New Zealand dollars.
   const formatPrice = (price) =>
@@ -88,14 +122,40 @@ function OrderDetails() {
       currency: "NZD",
     }).format(Number(price) || 0);
 
+  // Safely format the order date.
+  const formatDate = (date) => {
+    if (!date) {
+      return "Date unavailable";
+    }
+
+    const parsedDate = new Date(date);
+
+    if (Number.isNaN(parsedDate.getTime())) {
+      return "Date unavailable";
+    }
+
+    return parsedDate.toLocaleDateString("en-NZ", {
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+    });
+  };
+
   // Update order status through the Admin endpoint.
   const handleStatusUpdate = async () => {
-    if (!isAdmin || !order || selectedStatus === order.status || updating) {
+    if (
+      !isAdmin ||
+      !order ||
+      selectedStatus === order.status ||
+      updating
+    ) {
       return;
     }
 
     try {
       setUpdating(true);
+      setError("");
+      setSuccessMessage("");
 
       const updatedOrder = await updateOrderStatus(
         order.id,
@@ -105,11 +165,14 @@ function OrderDetails() {
       setOrder(updatedOrder);
       setSelectedStatus(updatedOrder.status);
 
-      alert("Order status updated successfully!");
+      setSuccessMessage("Order status updated successfully!");
     } catch (error) {
-      alert(
+      console.error("Unable to update order status:", error);
+
+      setError(
         error.response?.data?.message ||
-          "Unable to update the order status."
+          error.response?.data?.title ||
+          "Unable to update the order status. Please try again."
       );
 
       setSelectedStatus(order.status);
@@ -139,12 +202,16 @@ function OrderDetails() {
 
     try {
       setUpdating(true);
+      setError("");
+      setSuccessMessage("");
 
       let updatedOrder;
 
+      // Customers use their own cancellation endpoint.
       if (isCustomer) {
         updatedOrder = await cancelMyOrder(order.id);
       } else {
+        // Admins use the Admin order status endpoint.
         updatedOrder = await updateOrderStatus(
           order.id,
           "Cancelled"
@@ -154,10 +221,13 @@ function OrderDetails() {
       setOrder(updatedOrder);
       setSelectedStatus(updatedOrder.status);
 
-      alert("Order has been cancelled successfully!");
+      setSuccessMessage("Order has been cancelled successfully!");
     } catch (error) {
-      alert(
+      console.error("Unable to cancel order:", error);
+
+      setError(
         error.response?.data?.message ||
+          error.response?.data?.title ||
           "Unable to cancel this order. Please try again."
       );
     } finally {
@@ -168,7 +238,7 @@ function OrderDetails() {
   // Display loading message.
   if (loading) {
     return (
-      <div className="order-details-empty">
+      <div className="order-details-empty" role="status">
         <h2>Loading Order...</h2>
         <p>Please wait while we retrieve your order information.</p>
       </div>
@@ -176,16 +246,28 @@ function OrderDetails() {
   }
 
   // Display request errors.
-  if (error) {
+  if (error && !order) {
     return (
       <div className="order-details-empty">
         <div className="order-details-empty-icon">⚠️</div>
-        <h2>Unable to Load Order</h2>
-        <p>{error}</p>
 
-        <Link to="/orders" className="order-back-button">
-          Back to My Orders
-        </Link>
+        <h2>Unable to Load Order</h2>
+
+        <p role="alert">{error}</p>
+
+        <button
+          type="button"
+          className="order-back-button"
+          onClick={handleRetry}
+        >
+          Try Again
+        </button>
+
+        <div>
+          <Link to="/orders" className="order-back-button">
+            Back to My Orders
+          </Link>
+        </div>
       </div>
     );
   }
@@ -195,7 +277,9 @@ function OrderDetails() {
     return (
       <div className="order-details-empty">
         <div className="order-details-empty-icon">📦</div>
+
         <h2>Order Not Found</h2>
+
         <p>We couldn't find the order you're looking for.</p>
 
         <Link to="/orders" className="order-back-button">
@@ -207,15 +291,13 @@ function OrderDetails() {
 
   const orderStatus = order.status || "Processing";
 
+  // Safely handle missing order items.
+  const orderItems = Array.isArray(order.items)
+    ? order.items
+    : [];
+
   // Format order date.
-  const orderDate = new Date(order.orderDate).toLocaleDateString(
-    "en-NZ",
-    {
-      day: "numeric",
-      month: "long",
-      year: "numeric",
-    }
-  );
+  const orderDate = formatDate(order.orderDate);
 
   // Determine valid status options.
   const availableStatuses =
@@ -246,6 +328,19 @@ function OrderDetails() {
           <span>Placed on {orderDate}</span>
         </div>
       </div>
+
+      {/* Display success and error feedback. */}
+      {successMessage && (
+        <div className="order-feedback-success" role="status">
+          {successMessage}
+        </div>
+      )}
+
+      {error && (
+        <div className="order-feedback-error" role="alert">
+          {error}
+        </div>
+      )}
 
       <section className="order-status-management">
         <div className="order-status-heading">
@@ -395,28 +490,35 @@ function OrderDetails() {
         </div>
 
         <div className="order-products-list">
-          {(order.items || []).map((item, index) => (
-            <div
-              className="order-product-row"
-              key={`${item.productId}-${index}`}
-            >
-              <img
-                src={item.imageUrl}
-                alt={item.productName}
-                className="order-product-image"
-              />
+          {orderItems.length > 0 ? (
+            orderItems.map((item, index) => (
+              <div
+                className="order-product-row"
+                key={item.id || `${item.productId}-${index}`}
+              >
+                <img
+                  src={item.imageUrl || "/images/placeholder.png"}
+                  alt={item.productName || "Ordered product"}
+                  className="order-product-image"
+                  loading="lazy"
+                />
 
-              <div className="order-product-info">
-                <h3>{item.productName}</h3>
-                <p>Quantity: {item.quantity}</p>
-                <span>{formatPrice(item.unitPrice)} each</span>
+                <div className="order-product-info">
+                  <h3>{item.productName || "Product unavailable"}</h3>
+
+                  <p>Quantity: {item.quantity || 0}</p>
+
+                  <span>{formatPrice(item.unitPrice)} each</span>
+                </div>
+
+                <strong className="order-product-subtotal">
+                  {formatPrice(item.lineTotal)}
+                </strong>
               </div>
-
-              <strong className="order-product-subtotal">
-                {formatPrice(item.lineTotal)}
-              </strong>
-            </div>
-          ))}
+            ))
+          ) : (
+            <p>No product information available.</p>
+          )}
         </div>
       </section>
 
