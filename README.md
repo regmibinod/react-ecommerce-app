@@ -162,6 +162,9 @@ The application uses a client-server architecture.
 
 ### Admin Category Management
 ![BinodShopZone Admin Categories](admin-categories.png)
+
+### Admin Promotional Banner Management
+![BinodShopZone Admin Banners](admin-banners.png)
 ---
 
 ## 🎯 Project Objectives
