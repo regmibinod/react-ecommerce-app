@@ -160,6 +160,8 @@ The application uses a client-server architecture.
 ### Admin Order Management
 ![BinodShopZone Admin Orders](admin-orders.png)
 
+### Admin Category Management
+![BinodShopZone Admin Categories](admin-categories.png)
 ---
 
 ## 🎯 Project Objectives
