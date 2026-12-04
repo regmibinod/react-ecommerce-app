@@ -154,6 +154,8 @@ The application uses a client-server architecture.
 ### Admin Dashboard
 ![BinodShopZone Admin Dashboard](admin-dashboard.png)
 
+### Admin Product Management
+![BinodShopZone Admin Products](admin-products.png)
 
 
 ---
