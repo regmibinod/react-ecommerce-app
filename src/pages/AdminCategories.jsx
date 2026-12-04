@@ -25,6 +25,12 @@ function AdminCategories() {
   // Reference to the category form for automatic scrolling.
   const formSectionRef = useRef(null);
 
+  // Reference to the image input.
+  const imageInputRef = useRef(null);
+
+  // Track whether the component is still mounted.
+  const isMounted = useRef(false);
+
   // Store category form values.
   const [formData, setFormData] = useState({
     name: "",
@@ -39,6 +45,9 @@ function AdminCategories() {
   // Track form submission.
   const [saving, setSaving] = useState(false);
 
+  // Track deletion requests.
+  const [deletingCategoryId, setDeletingCategoryId] = useState(null);
+
   // Display success and validation messages.
   const [formError, setFormError] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
@@ -51,19 +60,40 @@ function AdminCategories() {
 
       const data = await getCategories();
 
-      setCategories(data);
+      // Make sure the backend returned an array.
+      if (!Array.isArray(data)) {
+        throw new Error("The server returned an unexpected response.");
+      }
+
+      if (isMounted.current) {
+        setCategories(data);
+      }
     } catch (err) {
       console.error("Error fetching categories:", err);
 
-      setError("Failed to load categories. Please try again.");
+      if (isMounted.current) {
+        setError(
+          err.response?.data?.message ||
+            err.response?.data?.title ||
+            "Failed to load categories. Please try again."
+        );
+      }
     } finally {
-      setLoading(false);
+      if (isMounted.current) {
+        setLoading(false);
+      }
     }
   };
 
   // Load categories when the component first renders.
   useEffect(() => {
+    isMounted.current = true;
+
     fetchCategories();
+
+    return () => {
+      isMounted.current = false;
+    };
   }, []);
 
   // Automatically scroll to the form whenever it becomes visible.
@@ -82,6 +112,15 @@ function AdminCategories() {
     return () => clearTimeout(scrollTimer);
   }, [showForm, editingCategory]);
 
+  // Release temporary image preview URLs when they change or unmount.
+  useEffect(() => {
+    return () => {
+      if (imagePreview.startsWith("blob:")) {
+        URL.revokeObjectURL(imagePreview);
+      }
+    };
+  }, [imagePreview]);
+
   // Update form values when the user types.
   const handleChange = (event) => {
     const { name, value } = event.target;
@@ -90,6 +129,8 @@ function AdminCategories() {
       ...previous,
       [name]: value,
     }));
+
+    setFormError("");
   };
 
   // Handle category image selection.
@@ -98,9 +139,17 @@ function AdminCategories() {
 
     if (!file) return;
 
-    // Only allow image files.
-    if (!file.type.startsWith("image/")) {
-      setFormError("Please select a valid image file.");
+    setFormError("");
+
+    // Only allow supported image formats.
+    const allowedTypes = [
+      "image/jpeg",
+      "image/png",
+      "image/webp",
+    ];
+
+    if (!allowedTypes.includes(file.type)) {
+      setFormError("Please select a JPG, PNG, or WebP image.");
       event.target.value = "";
       return;
     }
@@ -112,21 +161,20 @@ function AdminCategories() {
       return;
     }
 
-    setFormError("");
+    // Store the selected image and create a temporary preview.
     setSelectedImage(file);
-
-    // Create a temporary preview URL.
     setImagePreview(URL.createObjectURL(file));
   };
 
   // Clear the selected image and preview.
   const resetImageSelection = () => {
-    if (imagePreview.startsWith("blob:")) {
-      URL.revokeObjectURL(imagePreview);
-    }
-
     setSelectedImage(null);
     setImagePreview("");
+
+    // Clear the file input so the same image can be selected again.
+    if (imageInputRef.current) {
+      imageInputRef.current.value = "";
+    }
   };
 
   // Reset the form and close it.
@@ -146,6 +194,8 @@ function AdminCategories() {
 
   // Open the form to create a new category.
   const handleAddClick = () => {
+    if (saving) return;
+
     resetForm();
 
     setSuccessMessage("");
@@ -154,6 +204,8 @@ function AdminCategories() {
 
   // Open the form with existing category information.
   const handleEditClick = (category) => {
+    if (saving) return;
+
     resetImageSelection();
 
     setEditingCategory(category);
@@ -173,21 +225,27 @@ function AdminCategories() {
   const handleSubmit = async (event) => {
     event.preventDefault();
 
+    if (saving) return;
+
     setFormError("");
     setSuccessMessage("");
 
+    const name = formData.name.trim();
+    const description = formData.description.trim();
+
     // Validate the category name.
-    if (!formData.name.trim()) {
+    if (!name) {
       setFormError("Category name is required.");
       return;
     }
 
-    if (formData.name.trim().length > 50) {
+    if (name.length > 50) {
       setFormError("Category name cannot exceed 50 characters.");
       return;
     }
 
-    if (formData.description.length > 500) {
+    // Validate the category description.
+    if (description.length > 500) {
       setFormError("Description cannot exceed 500 characters.");
       return;
     }
@@ -200,49 +258,64 @@ function AdminCategories() {
       // Upload a newly selected image to Cloudinary.
       if (selectedImage) {
         imageUrl = await uploadProductImage(selectedImage);
+
+        if (!imageUrl || typeof imageUrl !== "string") {
+          throw new Error("Image upload failed. Please try again.");
+        }
       }
 
       // Prepare the category data for the backend.
       const categoryData = {
-        name: formData.name.trim(),
-        description: formData.description.trim(),
+        name,
+        description,
         imageUrl: imageUrl || "",
       };
 
       if (editingCategory) {
         // Update the existing category.
         await updateCategory(editingCategory.id, categoryData);
-
-        setSuccessMessage("Category updated successfully.");
       } else {
         // Create a new category.
         await createCategory(categoryData);
-
-        setSuccessMessage("Category created successfully.");
       }
 
       // Refresh categories from SQL Server.
       await fetchCategories();
 
-      // Close and reset the form.
-      resetForm();
+      if (isMounted.current) {
+        setSuccessMessage(
+          editingCategory
+            ? "Category updated successfully."
+            : "Category created successfully."
+        );
+
+        // Close and reset the form.
+        resetForm();
+      }
     } catch (err) {
       console.error("Error saving category:", err);
 
-      // Display backend validation or duplicate-name errors.
-      const message =
-        err.response?.data?.message ||
-        err.response?.data?.title ||
-        "Failed to save category. Please try again.";
+      if (isMounted.current) {
+        // Display backend validation or duplicate-name errors.
+        const message =
+          err.response?.data?.message ||
+          err.response?.data?.title ||
+          err.message ||
+          "Failed to save category. Please try again.";
 
-      setFormError(message);
+        setFormError(message);
+      }
     } finally {
-      setSaving(false);
+      if (isMounted.current) {
+        setSaving(false);
+      }
     }
   };
 
   // Delete an existing category.
   const handleDelete = async (category) => {
+    if (deletingCategoryId !== null || saving) return;
+
     const confirmed = window.confirm(
       `Are you sure you want to delete "${category.name}"?`
     );
@@ -253,23 +326,34 @@ function AdminCategories() {
     setSuccessMessage("");
 
     try {
+      setDeletingCategoryId(category.id);
+
       await deleteCategory(category.id);
 
-      setSuccessMessage(
-        `"${category.name}" was deleted successfully.`
-      );
-
-      // Refresh the category list.
+      // Refresh the category list from the backend.
       await fetchCategories();
+
+      if (isMounted.current) {
+        setSuccessMessage(
+          `"${category.name}" was deleted successfully.`
+        );
+      }
     } catch (err) {
       console.error("Error deleting category:", err);
 
-      // Handle the backend conflict when products belong to a category.
-      const message =
-        err.response?.data?.message ||
-        "Failed to delete category. Please try again.";
+      if (isMounted.current) {
+        // Handle backend conflicts when products belong to a category.
+        const message =
+          err.response?.data?.message ||
+          err.response?.data?.title ||
+          "Failed to delete category. Please try again.";
 
-      setError(message);
+        setError(message);
+      }
+    } finally {
+      if (isMounted.current) {
+        setDeletingCategoryId(null);
+      }
     }
   };
 
@@ -293,6 +377,7 @@ function AdminCategories() {
           type="button"
           className="add-category-button"
           onClick={handleAddClick}
+          disabled={saving || deletingCategoryId !== null}
         >
           + Add Category
         </button>
@@ -300,18 +385,26 @@ function AdminCategories() {
 
       {/* Success message */}
       {successMessage && (
-        <div className="category-success-message">
+        <div
+          className="category-success-message"
+          role="status"
+          aria-live="polite"
+        >
           {successMessage}
         </div>
       )}
 
       {/* Error message */}
       {error && (
-        <div className="category-error-message">
+        <div className="category-error-message" role="alert">
           {error}
 
-          <button type="button" onClick={fetchCategories}>
-            Retry
+          <button
+            type="button"
+            onClick={fetchCategories}
+            disabled={loading}
+          >
+            {loading ? "Loading..." : "Retry"}
           </button>
         </div>
       )}
@@ -342,6 +435,8 @@ function AdminCategories() {
               type="button"
               className="category-close-button"
               onClick={resetForm}
+              disabled={saving}
+              aria-label="Close category form"
             >
               ✕
             </button>
@@ -363,6 +458,7 @@ function AdminCategories() {
                 placeholder="e.g. Jewellery"
                 maxLength={50}
                 required
+                disabled={saving}
               />
             </div>
 
@@ -380,6 +476,7 @@ function AdminCategories() {
                 placeholder="Describe this product category..."
                 maxLength={500}
                 rows={4}
+                disabled={saving}
               />
             </div>
 
@@ -390,15 +487,17 @@ function AdminCategories() {
               </label>
 
               <input
+                ref={imageInputRef}
                 id="categoryImage"
                 type="file"
-                accept="image/*"
+                accept="image/jpeg,image/png,image/webp"
                 onChange={handleImageChange}
+                disabled={saving}
               />
 
               <small>
-                Select an image up to 5 MB. It will be uploaded to
-                Cloudinary.
+                Select a JPG, PNG, or WebP image up to 5 MB.
+                It will be uploaded to Cloudinary.
               </small>
             </div>
 
@@ -413,6 +512,7 @@ function AdminCategories() {
                 <button
                   type="button"
                   onClick={resetImageSelection}
+                  disabled={saving}
                 >
                   Remove Selected Image
                 </button>
@@ -433,7 +533,7 @@ function AdminCategories() {
 
             {/* Form error */}
             {formError && (
-              <div className="category-error-message">
+              <div className="category-error-message" role="alert">
                 {formError}
               </div>
             )}
@@ -482,7 +582,11 @@ function AdminCategories() {
         </div>
 
         {loading ? (
-          <div className="category-loading">
+          <div
+            className="category-loading"
+            role="status"
+            aria-live="polite"
+          >
             Loading categories...
           </div>
         ) : categories.length === 0 ? (
@@ -498,10 +602,10 @@ function AdminCategories() {
             <table className="category-table">
               <thead>
                 <tr>
-                  <th>Image</th>
-                  <th>Category Name</th>
-                  <th>Description</th>
-                  <th>Actions</th>
+                  <th scope="col">Image</th>
+                  <th scope="col">Category Name</th>
+                  <th scope="col">Description</th>
+                  <th scope="col">Actions</th>
                 </tr>
               </thead>
 
@@ -536,6 +640,9 @@ function AdminCategories() {
                           type="button"
                           className="category-edit-button"
                           onClick={() => handleEditClick(category)}
+                          disabled={
+                            saving || deletingCategoryId !== null
+                          }
                         >
                           Edit
                         </button>
@@ -544,8 +651,13 @@ function AdminCategories() {
                           type="button"
                           className="category-delete-button"
                           onClick={() => handleDelete(category)}
+                          disabled={
+                            saving || deletingCategoryId !== null
+                          }
                         >
-                          Delete
+                          {deletingCategoryId === category.id
+                            ? "Deleting..."
+                            : "Delete"}
                         </button>
                       </div>
                     </td>

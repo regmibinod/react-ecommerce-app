@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
 
 import { getOrders } from "../services/orderApi";
@@ -6,17 +6,27 @@ import { getOrders } from "../services/orderApi";
 import "../styles/adminorders.css";
 
 // Format prices consistently in New Zealand dollars.
-const formatPrice = (amount) =>
-  new Intl.NumberFormat("en-NZ", {
+const formatPrice = (amount) => {
+  const numericAmount = Number(amount);
+
+  return new Intl.NumberFormat("en-NZ", {
     style: "currency",
     currency: "NZD",
-  }).format(Number(amount) || 0);
+  }).format(Number.isFinite(numericAmount) ? numericAmount : 0);
+};
 
-// Format order dates.
+// Format order dates safely.
 const formatDate = (date) => {
   if (!date) return "N/A";
 
-  return new Date(date).toLocaleDateString("en-NZ", {
+  const parsedDate = new Date(date);
+
+  // Avoid displaying "Invalid Date".
+  if (Number.isNaN(parsedDate.getTime())) {
+    return "N/A";
+  }
+
+  return parsedDate.toLocaleDateString("en-NZ", {
     day: "2-digit",
     month: "short",
     year: "numeric",
@@ -41,6 +51,9 @@ function AdminOrders() {
   // Define how many orders appear on each page.
   const ordersPerPage = 5;
 
+  // Track whether the component is still mounted.
+  const isMounted = useRef(false);
+
   // Retrieve all orders from the ASP.NET Core backend.
   const fetchOrders = async () => {
     try {
@@ -49,24 +62,43 @@ function AdminOrders() {
 
       const data = await getOrders();
 
-      setOrders(data);
-      setCurrentPage(1);
+      // Ensure the backend returned an array.
+      if (!Array.isArray(data)) {
+        throw new Error("The server returned an unexpected order response.");
+      }
+
+      // Update state only if the component is still mounted.
+      if (isMounted.current) {
+        setOrders(data);
+        setCurrentPage(1);
+      }
     } catch (error) {
-      setError(
-        error.response?.data?.message ||
-          "Unable to retrieve orders. Please try again.",
-      );
+      if (isMounted.current) {
+        setError(
+          error.response?.data?.message ||
+            error.message ||
+            "Unable to retrieve orders. Please try again.",
+        );
+      }
     } finally {
-      setLoading(false);
+      if (isMounted.current) {
+        setLoading(false);
+      }
     }
   };
 
   // Fetch orders when the Admin Orders page first loads.
   useEffect(() => {
+    isMounted.current = true;
+
     fetchOrders();
+
+    return () => {
+      isMounted.current = false;
+    };
   }, []);
 
-  // Refresh orders from SQL Server.
+  // Refresh orders from the backend database.
   const handleRefresh = () => {
     fetchOrders();
   };
@@ -82,19 +114,21 @@ function AdminOrders() {
   const filteredOrders = orders.filter((order) => {
     const searchTerm = search.toLowerCase().trim();
 
-    const orderId = String(order.id || "").toLowerCase();
+    const orderId = String(order.id ?? "").toLowerCase();
 
     const customerName = String(
-      order.fullName || "",
+      order.fullName ?? "",
     ).toLowerCase();
 
     const matchesSearch =
       orderId.includes(searchTerm) ||
       customerName.includes(searchTerm);
 
+    const orderStatus = order.status || "Processing";
+
     const matchesStatus =
       statusFilter === "All" ||
-      (order.status || "Processing") === statusFilter;
+      orderStatus === statusFilter;
 
     return matchesSearch && matchesStatus;
   });
@@ -140,6 +174,7 @@ function AdminOrders() {
           className="admin-refresh-button"
           onClick={handleRefresh}
           disabled={loading}
+          aria-label="Refresh orders"
         >
           <span aria-hidden="true">↻</span>
           {loading ? "Refreshing..." : "Refresh Orders"}
@@ -215,14 +250,20 @@ function AdminOrders() {
 
         {/* Loading state */}
         {loading ? (
-          <div className="admin-orders-empty">
+          <div
+            className="admin-orders-empty"
+            role="status"
+            aria-live="polite"
+          >
             <h3>Loading Orders...</h3>
 
-            <p>Please wait while we retrieve orders from the database.</p>
+            <p>
+              Please wait while we retrieve orders from the database.
+            </p>
           </div>
         ) : error ? (
           /* Error state */
-          <div className="admin-orders-empty">
+          <div className="admin-orders-empty" role="alert">
             <span className="admin-orders-empty-icon">
               ⚠️
             </span>
@@ -234,6 +275,7 @@ function AdminOrders() {
             <button
               type="button"
               onClick={handleRefresh}
+              disabled={loading}
             >
               Try Again
             </button>
@@ -266,18 +308,23 @@ function AdminOrders() {
               <table>
                 <thead>
                   <tr>
-                    <th>Order ID</th>
-                    <th>Customer</th>
-                    <th>Date</th>
-                    <th>Total</th>
-                    <th>Status</th>
-                    <th>Action</th>
+                    <th scope="col">Order ID</th>
+                    <th scope="col">Customer</th>
+                    <th scope="col">Date</th>
+                    <th scope="col">Total</th>
+                    <th scope="col">Status</th>
+                    <th scope="col">Action</th>
                   </tr>
                 </thead>
 
                 <tbody>
                   {currentOrders.map((order) => {
                     const status = order.status || "Processing";
+
+                    // Create a safe CSS class from the order status.
+                    const statusClass = String(status)
+                      .toLowerCase()
+                      .replace(/[^a-z0-9-]/g, "");
 
                     return (
                       <tr key={order.id}>
@@ -297,7 +344,7 @@ function AdminOrders() {
 
                         <td>
                           <span
-                            className={`status status-${status.toLowerCase()}`}
+                            className={`status status-${statusClass}`}
                           >
                             {status}
                           </span>
@@ -307,6 +354,7 @@ function AdminOrders() {
                           <Link
                             to={`/orders/${order.id}`}
                             className="admin-view-order"
+                            aria-label={`View details for order ${order.id}`}
                           >
                             View Details
                           </Link>
@@ -332,9 +380,11 @@ function AdminOrders() {
               <div className="admin-pagination-controls">
                 <button
                   type="button"
-                  disabled={safeCurrentPage === 1}
+                  disabled={safeCurrentPage <= 1}
                   onClick={() =>
-                    setCurrentPage((previous) => previous - 1)
+                    setCurrentPage((previous) =>
+                      Math.max(previous - 1, 1),
+                    )
                   }
                 >
                   ← Previous
@@ -346,9 +396,11 @@ function AdminOrders() {
 
                 <button
                   type="button"
-                  disabled={safeCurrentPage === totalPages}
+                  disabled={safeCurrentPage >= totalPages}
                   onClick={() =>
-                    setCurrentPage((previous) => previous + 1)
+                    setCurrentPage((previous) =>
+                      Math.min(previous + 1, totalPages),
+                    )
                   }
                 >
                   Next →

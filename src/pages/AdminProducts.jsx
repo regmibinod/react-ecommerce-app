@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+
 import "../styles/adminproducts.css";
 
 import {
@@ -9,6 +10,16 @@ import {
   deleteProduct,
   uploadProductImage,
 } from "../services/productApi";
+
+// Format prices consistently in New Zealand dollars.
+const formatPrice = (amount) => {
+  const numericAmount = Number(amount);
+
+  return new Intl.NumberFormat("en-NZ", {
+    style: "currency",
+    currency: "NZD",
+  }).format(Number.isFinite(numericAmount) ? numericAmount : 0);
+};
 
 function AdminProducts() {
   // Store products and categories retrieved from the database.
@@ -29,6 +40,9 @@ function AdminProducts() {
 
   // Reference to the product form for automatic scrolling.
   const formSectionRef = useRef(null);
+
+  // Track whether the component is still mounted.
+  const isMounted = useRef(false);
 
   // Store product information.
   const [formData, setFormData] = useState({
@@ -51,6 +65,8 @@ function AdminProducts() {
 
   // Fetch products and categories when the page loads.
   useEffect(() => {
+    isMounted.current = true;
+
     const fetchData = async () => {
       try {
         setLoading(true);
@@ -62,19 +78,35 @@ function AdminProducts() {
           getCategories(),
         ]);
 
-        setProducts(productData);
-        setCategories(categoryData);
+        // Validate the API responses before updating state.
+        if (!Array.isArray(productData) || !Array.isArray(categoryData)) {
+          throw new Error("The server returned an unexpected response.");
+        }
+
+        if (isMounted.current) {
+          setProducts(productData);
+          setCategories(categoryData);
+        }
       } catch (error) {
         console.error("Error fetching admin data:", error);
-        setError(
-          "Failed to load products or categories. Please try again."
-        );
+
+        if (isMounted.current) {
+          setError(
+            "Failed to load products or categories. Please try again."
+          );
+        }
       } finally {
-        setLoading(false);
+        if (isMounted.current) {
+          setLoading(false);
+        }
       }
     };
 
     fetchData();
+
+    return () => {
+      isMounted.current = false;
+    };
   }, []);
 
   // Automatically scroll to the form whenever it becomes visible.
@@ -93,7 +125,7 @@ function AdminProducts() {
     return () => clearTimeout(scrollTimer);
   }, [showForm, editingProduct]);
 
-  // Release the previous preview URL to avoid unnecessary memory usage.
+  // Release previous preview URLs to avoid unnecessary memory usage.
   useEffect(() => {
     return () => {
       if (imagePreview.startsWith("blob:")) {
@@ -180,24 +212,24 @@ function AdminProducts() {
     // Find the category ID if an older product has no CategoryId.
     const matchingCategory = categories.find(
       (category) =>
-        category.name.toLowerCase() ===
-        product.category?.toLowerCase()
+        String(category.name || "").toLowerCase() ===
+        String(product.category || "").toLowerCase()
     );
 
     setFormData({
-      title: product.title,
-      price: String(product.price),
-      description: product.description,
+      title: product.title || "",
+      price: String(product.price ?? ""),
+      description: product.description || "",
       categoryId: String(
         product.categoryId ?? matchingCategory?.id ?? ""
       ),
-      image: product.image,
+      image: product.image || "",
       stock: String(product.stock ?? 10),
     });
 
     // Show the existing product image when editing.
     resetImageSelection();
-    setImagePreview(product.image);
+    setImagePreview(product.image || "");
 
     setFormError("");
     setSuccessMessage("");
@@ -244,9 +276,10 @@ function AdminProducts() {
     if (
       !formData.categoryId ||
       !Number.isInteger(categoryId) ||
-      categoryId <= 0
+      categoryId <= 0 ||
+      !categories.some((category) => category.id === categoryId)
     ) {
-      setFormError("Please select a product category.");
+      setFormError("Please select a valid product category.");
       return;
     }
 
@@ -311,43 +344,53 @@ function AdminProducts() {
         const savedProduct = await updateProduct(updatedProduct);
 
         // Update the product in React state.
-        setProducts((previousProducts) =>
-          previousProducts.map((product) =>
-            product.id === savedProduct.id
-              ? savedProduct
-              : product
-          )
-        );
+        if (isMounted.current) {
+          setProducts((previousProducts) =>
+            previousProducts.map((product) =>
+              product.id === savedProduct.id
+                ? savedProduct
+                : product
+            )
+          );
 
-        setSuccessMessage("Product updated successfully!");
+          setSuccessMessage("Product updated successfully!");
+        }
       } else {
         // Create the product after the image has been uploaded.
         // SQL Server generates the product ID.
         const savedProduct = await createProduct(productData);
 
         // Add the new product to React state.
-        setProducts((previousProducts) => [
-          ...previousProducts,
-          savedProduct,
-        ]);
+        if (isMounted.current) {
+          setProducts((previousProducts) => [
+            ...previousProducts,
+            savedProduct,
+          ]);
 
-        setSuccessMessage("Product added successfully!");
+          setSuccessMessage("Product added successfully!");
+        }
       }
 
-      setShowForm(false);
-      setEditingProduct(null);
-      resetImageSelection();
+      if (isMounted.current) {
+        setShowForm(false);
+        setEditingProduct(null);
+        resetImageSelection();
+      }
     } catch (error) {
       console.error("Error saving product:", error);
 
-      setFormError(
-        error.response?.data?.title ||
-          error.response?.data?.message ||
-          error.message ||
-          "Unable to save product."
-      );
+      if (isMounted.current) {
+        setFormError(
+          error.response?.data?.title ||
+            error.response?.data?.message ||
+            error.message ||
+            "Unable to save product."
+        );
+      }
     } finally {
-      setSaving(false);
+      if (isMounted.current) {
+        setSaving(false);
+      }
     }
   };
 
@@ -363,23 +406,27 @@ function AdminProducts() {
       await deleteProduct(productId);
 
       // Remove the deleted product from React state.
-      setProducts((previousProducts) =>
-        previousProducts.filter(
-          (product) => product.id !== productId
-        )
-      );
+      if (isMounted.current) {
+        setProducts((previousProducts) =>
+          previousProducts.filter(
+            (product) => product.id !== productId
+          )
+        );
 
-      setSuccessMessage("Product deleted successfully!");
-      setFormError("");
+        setSuccessMessage("Product deleted successfully!");
+        setFormError("");
+      }
     } catch (error) {
       console.error("Error deleting product:", error);
 
-      setFormError(
-        error.response?.data?.title ||
-          error.response?.data?.message ||
-          error.message ||
-          "Unable to delete product."
-      );
+      if (isMounted.current) {
+        setFormError(
+          error.response?.data?.title ||
+            error.response?.data?.message ||
+            error.message ||
+            "Unable to delete product."
+        );
+      }
     }
   };
 
@@ -393,9 +440,10 @@ function AdminProducts() {
 
   // Apply search and category filters.
   const filteredProducts = products.filter((product) => {
-    const matchesSearch = product.title
-      .toLowerCase()
-      .includes(search.toLowerCase());
+    const productTitle = String(product.title || "").toLowerCase();
+    const searchTerm = search.trim().toLowerCase();
+
+    const matchesSearch = productTitle.includes(searchTerm);
 
     const matchesCategory =
       selectedCategory === "all" ||
@@ -404,23 +452,43 @@ function AdminProducts() {
     return matchesSearch && matchesCategory;
   });
 
+  // Display loading state.
   if (loading) {
-    return <p>Loading products and categories...</p>;
+    return (
+      <main className="admin-products-page">
+        <p role="status">Loading products and categories...</p>
+      </main>
+    );
   }
 
+  // Display error state.
   if (error) {
-    return <p>{error}</p>;
+    return (
+      <main className="admin-products-page">
+        <p role="alert">{error}</p>
+
+        <button
+          type="button"
+          onClick={() => window.location.reload()}
+        >
+          Reload Page
+        </button>
+      </main>
+    );
   }
 
   return (
-    <div className="admin-products-page">
+    <main className="admin-products-page">
       <header className="admin-products-header">
         <div>
           <h1>Product Management</h1>
           <p>Manage your store products from one place.</p>
         </div>
 
-        <button type="button" onClick={handleAddClick}>
+        <button
+          type="button"
+          onClick={handleAddClick}
+        >
           + Add New Product
         </button>
       </header>
@@ -467,6 +535,7 @@ function AdminProducts() {
           <form onSubmit={handleSubmit}>
             <div>
               <label htmlFor="title">Product Name</label>
+
               <input
                 id="title"
                 type="text"
@@ -480,6 +549,7 @@ function AdminProducts() {
 
             <div>
               <label htmlFor="price">Price (NZD)</label>
+
               <input
                 id="price"
                 type="number"
@@ -546,6 +616,7 @@ function AdminProducts() {
             {/* Manage available product stock. */}
             <div>
               <label htmlFor="stock">Stock Quantity</label>
+
               <input
                 id="stock"
                 type="number"
@@ -560,6 +631,7 @@ function AdminProducts() {
 
             <div>
               <label htmlFor="description">Description</label>
+
               <textarea
                 id="description"
                 name="description"
@@ -572,7 +644,10 @@ function AdminProducts() {
             </div>
 
             <div className="admin-product-form-actions">
-              <button type="submit" disabled={saving}>
+              <button
+                type="submit"
+                disabled={saving}
+              >
                 {saving
                   ? "Uploading and Saving..."
                   : editingProduct
@@ -629,76 +704,78 @@ function AdminProducts() {
             <table>
               <thead>
                 <tr>
-                  <th>Image</th>
-                  <th>Product</th>
-                  <th>Category</th>
-                  <th>Price</th>
-                  <th>Stock</th>
-                  <th>Actions</th>
+                  <th scope="col">Image</th>
+                  <th scope="col">Product</th>
+                  <th scope="col">Category</th>
+                  <th scope="col">Price</th>
+                  <th scope="col">Stock</th>
+                  <th scope="col">Actions</th>
                 </tr>
               </thead>
 
               <tbody>
-                {filteredProducts.map((product) => (
-                  <tr key={product.id}>
-                    <td>
-                      <img
-                        src={product.image}
-                        alt={product.title}
-                        width="55"
-                      />
-                    </td>
+                {filteredProducts.map((product) => {
+                  const stock = Number(product.stock ?? 0);
 
-                    <td>{product.title}</td>
-                    <td>{product.category}</td>
+                  return (
+                    <tr key={product.id}>
+                      <td>
+                        <img
+                          src={product.image}
+                          alt={product.title || "Product"}
+                          width="55"
+                        />
+                      </td>
 
-                    <td>
-                      {new Intl.NumberFormat("en-NZ", {
-                        style: "currency",
-                        currency: "NZD",
-                      }).format(product.price)}
-                    </td>
+                      <td>{product.title}</td>
 
-                    {/* Display stock status. */}
-                    <td>
-                      {product.stock === 0 ? (
-                        <span className="stock-out">
-                          Out of stock
-                        </span>
-                      ) : product.stock <= 5 ? (
-                        <span className="stock-low">
-                          Low stock ({product.stock})
-                        </span>
-                      ) : (
-                        <span className="stock-available">
-                          {product.stock} available
-                        </span>
-                      )}
-                    </td>
+                      <td>{product.category || "Uncategorised"}</td>
 
-                    <td>
-                      <button
-                        type="button"
-                        onClick={() => handleEditClick(product)}
-                      >
-                        Edit
-                      </button>
+                      <td>{formatPrice(product.price)}</td>
 
-                      <button
-                        type="button"
-                        onClick={() => handleDelete(product.id)}
-                      >
-                        Delete
-                      </button>
-                    </td>
-                  </tr>
-                ))}
+                      {/* Display stock status. */}
+                      <td>
+                        {stock === 0 ? (
+                          <span className="stock-out">
+                            Out of stock
+                          </span>
+                        ) : stock <= 5 ? (
+                          <span className="stock-low">
+                            Low stock ({stock})
+                          </span>
+                        ) : (
+                          <span className="stock-available">
+                            {stock} available
+                          </span>
+                        )}
+                      </td>
+
+                      <td>
+                        <button
+                          type="button"
+                          onClick={() => handleEditClick(product)}
+                          aria-label={`Edit ${product.title}`}
+                        >
+                          Edit
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => handleDelete(product.id)}
+                          aria-label={`Delete ${product.title}`}
+                        >
+                          Delete
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
         )}
       </section>
-    </div>
+    </main>
   );
 }
 

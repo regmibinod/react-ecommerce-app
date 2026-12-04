@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from "react";
 import { useParams, Link } from "react-router-dom";
 
@@ -87,7 +86,7 @@ function OrderDetails() {
           setError(
             error.response?.data?.message ||
               error.response?.data?.title ||
-              "Unable to retrieve this order. Please try again."
+              "Unable to retrieve this order. Please try again.",
           );
         }
       } finally {
@@ -103,12 +102,7 @@ function OrderDetails() {
     return () => {
       isActive = false;
     };
-  }, [
-    id,
-    isAdmin,
-    isCustomer,
-    retryCount,
-  ]);
+  }, [id, isAdmin, isCustomer, retryCount]);
 
   // Retry loading the order without refreshing the application.
   const handleRetry = () => {
@@ -143,12 +137,7 @@ function OrderDetails() {
 
   // Update order status through the Admin endpoint.
   const handleStatusUpdate = async () => {
-    if (
-      !isAdmin ||
-      !order ||
-      selectedStatus === order.status ||
-      updating
-    ) {
+    if (!isAdmin || !order || selectedStatus === order.status || updating) {
       return;
     }
 
@@ -157,10 +146,7 @@ function OrderDetails() {
       setError("");
       setSuccessMessage("");
 
-      const updatedOrder = await updateOrderStatus(
-        order.id,
-        selectedStatus
-      );
+      const updatedOrder = await updateOrderStatus(order.id, selectedStatus);
 
       setOrder(updatedOrder);
       setSelectedStatus(updatedOrder.status);
@@ -172,7 +158,7 @@ function OrderDetails() {
       setError(
         error.response?.data?.message ||
           error.response?.data?.title ||
-          "Unable to update the order status. Please try again."
+          "Unable to update the order status. Please try again.",
       );
 
       setSelectedStatus(order.status);
@@ -193,7 +179,7 @@ function OrderDetails() {
     }
 
     const confirmCancel = window.confirm(
-      "Are you sure you want to cancel this order? This action cannot be undone."
+      "Are you sure you want to cancel this order? This action cannot be undone.",
     );
 
     if (!confirmCancel) {
@@ -212,10 +198,7 @@ function OrderDetails() {
         updatedOrder = await cancelMyOrder(order.id);
       } else {
         // Admins use the Admin order status endpoint.
-        updatedOrder = await updateOrderStatus(
-          order.id,
-          "Cancelled"
-        );
+        updatedOrder = await updateOrderStatus(order.id, "Cancelled");
       }
 
       setOrder(updatedOrder);
@@ -228,7 +211,7 @@ function OrderDetails() {
       setError(
         error.response?.data?.message ||
           error.response?.data?.title ||
-          "Unable to cancel this order. Please try again."
+          "Unable to cancel this order. Please try again.",
       );
     } finally {
       setUpdating(false);
@@ -292,9 +275,7 @@ function OrderDetails() {
   const orderStatus = order.status || "Processing";
 
   // Safely handle missing order items.
-  const orderItems = Array.isArray(order.items)
-    ? order.items
-    : [];
+  const orderItems = Array.isArray(order.items) ? order.items : [];
 
   // Format order date.
   const orderDate = formatDate(order.orderDate);
@@ -317,9 +298,7 @@ function OrderDetails() {
 
           <h1>Order Details</h1>
 
-          <p>
-            Review your order information and delivery details.
-          </p>
+          <p>Review your order information and delivery details.</p>
         </div>
 
         <div className="order-header-info">
@@ -357,21 +336,16 @@ function OrderDetails() {
         {/* Admin-only status management. */}
         {isAdmin && (
           <div className="order-status-controls">
-            <label htmlFor="order-status">
-              Update order status
-            </label>
+            <label htmlFor="order-status">Update order status</label>
 
             <div className="order-status-actions">
               <select
                 id="order-status"
                 value={selectedStatus}
                 disabled={
-                  updating ||
-                  ["Delivered", "Cancelled"].includes(orderStatus)
+                  updating || ["Delivered", "Cancelled"].includes(orderStatus)
                 }
-                onChange={(event) =>
-                  setSelectedStatus(event.target.value)
-                }
+                onChange={(event) => setSelectedStatus(event.target.value)}
               >
                 {availableStatuses.map((status) => (
                   <option key={status} value={status}>
@@ -399,8 +373,8 @@ function OrderDetails() {
         {/* Customer status information. */}
         {isCustomer && (
           <p>
-            You can track your order status here. Our team will
-            update it as your order progresses.
+            You can track your order status here. Our team will update it as
+            your order progresses.
           </p>
         )}
 

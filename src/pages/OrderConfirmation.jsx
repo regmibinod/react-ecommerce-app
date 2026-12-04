@@ -6,8 +6,8 @@ function OrderConfirmation() {
   const location = useLocation();
   const order = location.state?.order;
 
-  // Prevent direct access when no order information is available.
-  if (!order) {
+  // Check whether valid order information is available.
+  if (!order || !order.id) {
     return (
       <div className="oc-container">
         <div className="oc-empty">
@@ -16,7 +16,8 @@ function OrderConfirmation() {
           <h1>No order found</h1>
 
           <p>
-            It looks like you haven't placed an order yet.
+            Order information is unavailable. Please check your order history
+            if you have already placed an order.
           </p>
 
           <Link to="/products" className="oc-primary-btn">
@@ -27,23 +28,44 @@ function OrderConfirmation() {
     );
   }
 
-  // Format currency using New Zealand dollars.
+  // Safely format currency using New Zealand dollars.
   const formatPrice = (price) => {
+    const numericPrice = Number(price);
+
+    if (!Number.isFinite(numericPrice)) {
+      return "N/A";
+    }
+
     return new Intl.NumberFormat("en-NZ", {
       style: "currency",
       currency: "NZD",
-    }).format(Number(price));
+    }).format(numericPrice);
   };
 
-  // Format the order date for display.
-  const orderDate = new Date(order.orderDate).toLocaleDateString(
-    "en-NZ",
-    {
+  // Safely format the order date.
+  const formatOrderDate = (dateValue) => {
+    if (!dateValue) {
+      return "Not available";
+    }
+
+    const date = new Date(dateValue);
+
+    if (Number.isNaN(date.getTime())) {
+      return "Not available";
+    }
+
+    return date.toLocaleDateString("en-NZ", {
       day: "numeric",
       month: "long",
       year: "numeric",
-    }
-  );
+    });
+  };
+
+  // Safely retrieve the products included in the order.
+  const orderItems = Array.isArray(order.items) ? order.items : [];
+
+  // Use the backend's saved order date.
+  const orderDate = formatOrderDate(order.orderDate);
 
   return (
     <div className="oc-container">
@@ -67,17 +89,23 @@ function OrderConfirmation() {
         <div className="oc-info-grid">
           <div className="oc-info-block">
             <span className="oc-label">Customer</span>
-            <span className="oc-value">{order.fullName}</span>
+            <span className="oc-value">
+              {order.fullName || "Not available"}
+            </span>
           </div>
 
           <div className="oc-info-block">
             <span className="oc-label">Email</span>
-            <span className="oc-value">{order.email}</span>
+            <span className="oc-value">
+              {order.email || "Not available"}
+            </span>
           </div>
 
           <div className="oc-info-block">
             <span className="oc-label">Phone</span>
-            <span className="oc-value">{order.phone}</span>
+            <span className="oc-value">
+              {order.phone || "Not available"}
+            </span>
           </div>
 
           <div className="oc-info-block">
@@ -88,14 +116,22 @@ function OrderConfirmation() {
           <div className="oc-info-block">
             <span className="oc-label">Shipping To</span>
             <span className="oc-value">
-              {order.address}, {order.city} {order.postcode},{" "}
-              {order.country}
+              {[
+                order.address,
+                order.city,
+                order.postcode,
+                order.country,
+              ]
+                .filter(Boolean)
+                .join(", ") || "Not available"}
             </span>
           </div>
 
           <div className="oc-info-block">
             <span className="oc-label">Order Status</span>
-            <span className="oc-value">{order.status}</span>
+            <span className="oc-value">
+              {order.status || "Processing"}
+            </span>
           </div>
         </div>
 
@@ -103,30 +139,43 @@ function OrderConfirmation() {
         <h2 className="oc-section-title">Items Ordered</h2>
 
         <div className="oc-items">
-          {order.items.map((item) => (
-            <div className="oc-item" key={item.productId}>
-              <img
-                className="oc-item-image"
-                src={item.imageUrl}
-                alt={item.productName}
-              />
+          {orderItems.length > 0 ? (
+            orderItems.map((item, index) => (
+              <div
+                className="oc-item"
+                key={item.id || item.productId || index}
+              >
+                <img
+                  className="oc-item-image"
+                  src={item.imageUrl || "/images/placeholder.png"}
+                  alt={item.productName || "Ordered product"}
+                  onError={(event) => {
+                    event.currentTarget.onerror = null;
+                    event.currentTarget.src = "/images/placeholder.png";
+                  }}
+                />
 
-              <div className="oc-item-info">
-                <p className="oc-item-name">{item.productName}</p>
+                <div className="oc-item-info">
+                  <p className="oc-item-name">
+                    {item.productName || "Product"}
+                  </p>
 
-                <p className="oc-item-meta">
-                  {formatPrice(item.unitPrice)} × {item.quantity}
+                  <p className="oc-item-meta">
+                    {formatPrice(item.unitPrice)} × {item.quantity || 0}
+                  </p>
+                </div>
+
+                <p className="oc-item-price">
+                  {formatPrice(item.lineTotal)}
                 </p>
               </div>
-
-              <p className="oc-item-price">
-                {formatPrice(item.lineTotal)}
-              </p>
-            </div>
-          ))}
+            ))
+          ) : (
+            <p>No product details are available for this order.</p>
+          )}
         </div>
 
-        {/* Display the order subtotal, shipping and final total. */}
+        {/* Display the backend-calculated order totals. */}
         <div className="oc-totals">
           <div className="oc-row">
             <span>Subtotal</span>

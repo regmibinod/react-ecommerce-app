@@ -82,7 +82,13 @@ function Navbar() {
     <nav className="main-navbar">
       {/* Website logo */}
       <div className="logo">
-        <h2>BinodShopZone</h2>
+        <NavLink to="/" onClick={closeMenu} aria-label="BinodShopZone Home">
+          <img
+            src="/binodshopzone-logo.jpg"
+            alt="BinodShopZone"
+            className="navbar-logo"
+          />
+        </NavLink>
       </div>
 
       {/* Main navigation links */}

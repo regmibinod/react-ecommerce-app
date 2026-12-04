@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import {
   getPromotionBanners,
@@ -20,6 +20,14 @@ const initialFormData = {
   displayOrder: 1,
 };
 
+const MAX_IMAGE_SIZE = 5 * 1024 * 1024;
+
+const ALLOWED_IMAGE_TYPES = [
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+];
+
 function AdminPromotionsBanners() {
   const [banners, setBanners] = useState([]);
   const [formData, setFormData] = useState(initialFormData);
@@ -34,9 +42,41 @@ function AdminPromotionsBanners() {
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [processingId, setProcessingId] = useState(null);
 
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+
+  const desktopInputRef = useRef(null);
+  const mobileInputRef = useRef(null);
+  const isMounted = useRef(false);
+
+  // Release temporary desktop image preview URLs when they change.
+  useEffect(() => {
+    return () => {
+      if (desktopPreview.startsWith("blob:")) {
+        URL.revokeObjectURL(desktopPreview);
+      }
+    };
+  }, [desktopPreview]);
+
+  // Release temporary mobile image preview URLs when they change.
+  useEffect(() => {
+    return () => {
+      if (mobilePreview.startsWith("blob:")) {
+        URL.revokeObjectURL(mobilePreview);
+      }
+    };
+  }, [mobilePreview]);
+
+  // Track whether the component is still mounted.
+  useEffect(() => {
+    isMounted.current = true;
+
+    return () => {
+      isMounted.current = false;
+    };
+  }, []);
 
   // Fetch all promotional banners from the backend.
   const fetchBanners = async () => {
@@ -46,13 +86,28 @@ function AdminPromotionsBanners() {
 
       const data = await getPromotionBanners();
 
-      setBanners(data);
+      // Ensure the API returns an array.
+      if (!Array.isArray(data)) {
+        throw new Error("Invalid promotional banner response.");
+      }
+
+      if (isMounted.current) {
+        setBanners(data);
+      }
+
+      return true;
     } catch (error) {
       console.error("Failed to fetch promotional banners:", error);
 
-      setError("Unable to load promotional banners.");
+      if (isMounted.current) {
+        setError("Unable to load promotional banners. Please try again.");
+      }
+
+      return false;
     } finally {
-      setLoading(false);
+      if (isMounted.current) {
+        setLoading(false);
+      }
     }
   };
 
@@ -71,32 +126,41 @@ function AdminPromotionsBanners() {
         type === "checkbox"
           ? checked
           : name === "displayOrder"
-            ? Number(value)
+            ? value === ""
+              ? ""
+              : Number(value)
             : value,
     }));
   };
 
+  // Validate an uploaded image before accepting it.
+  const validateImage = (file, imageType) => {
+    if (!ALLOWED_IMAGE_TYPES.includes(file.type)) {
+      setError(
+        `${imageType} must be a JPG, PNG, or WebP image.`,
+      );
+
+      return false;
+    }
+
+    if (file.size > MAX_IMAGE_SIZE) {
+      setError(`${imageType} must be smaller than 5MB.`);
+
+      return false;
+    }
+
+    return true;
+  };
+
   // Handle desktop image selection.
   const handleDesktopImageChange = (event) => {
-    const file = event.target.files[0];
+    const file = event.target.files?.[0];
 
     if (!file) return;
 
-    if (!file.type.startsWith("image/")) {
-      setError("Please select a valid desktop image.");
+    if (!validateImage(file, "Desktop image")) {
       event.target.value = "";
       return;
-    }
-
-    if (file.size > 5 * 1024 * 1024) {
-      setError("Desktop image must be smaller than 5MB.");
-      event.target.value = "";
-      return;
-    }
-
-    // Release the previous preview URL to avoid memory leaks.
-    if (desktopPreview.startsWith("blob:")) {
-      URL.revokeObjectURL(desktopPreview);
     }
 
     setError("");
@@ -106,25 +170,13 @@ function AdminPromotionsBanners() {
 
   // Handle mobile image selection.
   const handleMobileImageChange = (event) => {
-    const file = event.target.files[0];
+    const file = event.target.files?.[0];
 
     if (!file) return;
 
-    if (!file.type.startsWith("image/")) {
-      setError("Please select a valid mobile image.");
+    if (!validateImage(file, "Mobile image")) {
       event.target.value = "";
       return;
-    }
-
-    if (file.size > 5 * 1024 * 1024) {
-      setError("Mobile image must be smaller than 5MB.");
-      event.target.value = "";
-      return;
-    }
-
-    // Release the previous preview URL to avoid memory leaks.
-    if (mobilePreview.startsWith("blob:")) {
-      URL.revokeObjectURL(mobilePreview);
     }
 
     setError("");
@@ -134,15 +186,6 @@ function AdminPromotionsBanners() {
 
   // Reset the form and image selections.
   const resetForm = () => {
-    // Release temporary image preview URLs.
-    if (desktopPreview.startsWith("blob:")) {
-      URL.revokeObjectURL(desktopPreview);
-    }
-
-    if (mobilePreview.startsWith("blob:")) {
-      URL.revokeObjectURL(mobilePreview);
-    }
-
     setFormData(initialFormData);
 
     setEditingId(null);
@@ -153,36 +196,73 @@ function AdminPromotionsBanners() {
     setDesktopPreview("");
     setMobilePreview("");
 
+    // Clear the actual file input values.
+    if (desktopInputRef.current) {
+      desktopInputRef.current.value = "";
+    }
+
+    if (mobileInputRef.current) {
+      mobileInputRef.current.value = "";
+    }
+
     setError("");
+  };
 
-    const desktopInput = document.getElementById("desktopImage");
-    const mobileInput = document.getElementById("mobileImage");
+  // Validate the promotional button destination.
+  const validateButtonLink = (link) => {
+    const trimmedLink = link.trim();
 
-    if (desktopInput) desktopInput.value = "";
-    if (mobileInput) mobileInput.value = "";
+    if (!trimmedLink) {
+      return true;
+    }
+
+    // Allow internal application routes.
+    if (trimmedLink.startsWith("/") && !trimmedLink.startsWith("//")) {
+      return true;
+    }
+
+    // Allow only HTTP and HTTPS external destinations.
+    try {
+      const url = new URL(trimmedLink);
+
+      return url.protocol === "http:" || url.protocol === "https:";
+    } catch {
+      return false;
+    }
   };
 
   // Load an existing banner into the form for editing.
   const handleEdit = (banner) => {
+    if (saving || processingId !== null) return;
+
     setEditingId(banner.id);
 
     setFormData({
-      title: banner.title,
-      description: banner.description,
-      buttonText: banner.buttonText,
-      buttonLink: banner.buttonLink,
-      isActive: banner.isActive,
-      displayOrder: banner.displayOrder,
+      title: banner.title || "",
+      description: banner.description || "",
+      buttonText: banner.buttonText || "",
+      buttonLink: banner.buttonLink || "",
+      isActive: Boolean(banner.isActive),
+      displayOrder: Number(banner.displayOrder) || 1,
     });
 
+    // Existing image URLs are retained unless the user selects replacements.
     setDesktopFile(null);
     setMobileFile(null);
 
-    setDesktopPreview(banner.desktopImageUrl);
-    setMobilePreview(banner.mobileImageUrl);
+    setDesktopPreview(banner.desktopImageUrl || "");
+    setMobilePreview(banner.mobileImageUrl || "");
 
     setError("");
     setSuccess("");
+
+    if (desktopInputRef.current) {
+      desktopInputRef.current.value = "";
+    }
+
+    if (mobileInputRef.current) {
+      mobileInputRef.current.value = "";
+    }
 
     window.scrollTo({
       top: 0,
@@ -190,24 +270,74 @@ function AdminPromotionsBanners() {
     });
   };
 
-  // Upload selected images and save the banner.
-  const handleSubmit = async (event) => {
-    event.preventDefault();
+  // Validate the form before uploading images.
+  const validateForm = () => {
+    if (!formData.title.trim()) {
+      setError("Please enter a banner title.");
+      return false;
+    }
 
-    setError("");
-    setSuccess("");
+    if (formData.title.trim().length > 100) {
+      setError("Banner title cannot exceed 100 characters.");
+      return false;
+    }
+
+    if (formData.description.length > 500) {
+      setError("Description cannot exceed 500 characters.");
+      return false;
+    }
+
+    if (formData.buttonText.length > 50) {
+      setError("Button text cannot exceed 50 characters.");
+      return false;
+    }
+
+    if (formData.buttonLink.length > 500) {
+      setError("Button link cannot exceed 500 characters.");
+      return false;
+    }
+
+    if (!validateButtonLink(formData.buttonLink)) {
+      setError(
+        "Please enter a valid internal link or an HTTP/HTTPS URL.",
+      );
+      return false;
+    }
+
+    if (
+      !Number.isInteger(formData.displayOrder) ||
+      formData.displayOrder < 1 ||
+      formData.displayOrder > 100
+    ) {
+      setError("Display order must be a whole number between 1 and 100.");
+      return false;
+    }
 
     // New banners must have both desktop and mobile images.
     if (!editingId && (!desktopFile || !mobileFile)) {
       setError("Please upload both desktop and mobile images.");
-      return;
+      return false;
     }
 
     // Existing banners must retain or receive both images.
     if (!desktopPreview || !mobilePreview) {
       setError("Both desktop and mobile images are required.");
-      return;
+      return false;
     }
+
+    return true;
+  };
+
+  // Upload selected images and save the banner.
+  const handleSubmit = async (event) => {
+    event.preventDefault();
+
+    if (saving || processingId !== null) return;
+
+    setError("");
+    setSuccess("");
+
+    if (!validateForm()) return;
 
     try {
       setSaving(true);
@@ -218,16 +348,28 @@ function AdminPromotionsBanners() {
       // Upload a new desktop image if selected.
       if (desktopFile) {
         desktopImageUrl = await uploadProductImage(desktopFile);
+
+        if (!desktopImageUrl) {
+          throw new Error("Desktop image upload failed.");
+        }
       }
 
       // Upload a new mobile image if selected.
       if (mobileFile) {
         mobileImageUrl = await uploadProductImage(mobileFile);
+
+        if (!mobileImageUrl) {
+          throw new Error("Mobile image upload failed.");
+        }
       }
 
       // Prepare the data expected by the backend DTO.
       const bannerData = {
         ...formData,
+        title: formData.title.trim(),
+        description: formData.description.trim(),
+        buttonText: formData.buttonText.trim(),
+        buttonLink: formData.buttonLink.trim(),
         desktopImageUrl,
         mobileImageUrl,
       };
@@ -244,31 +386,45 @@ function AdminPromotionsBanners() {
         successMessage = "Promotional banner created successfully.";
       }
 
-      // Reset the form before displaying the success message.
+      // Reset the form after a successful save.
       resetForm();
 
-      // Refresh banners from the backend.
-      await fetchBanners();
+      // Refresh the list to display the latest backend data.
+      const refreshed = await fetchBanners();
 
-      // Display the success message after refreshing.
-      setSuccess(successMessage);
+      if (isMounted.current) {
+        setSuccess(
+          refreshed
+            ? successMessage
+            : `${successMessage} However, the banner list could not refresh.`,
+        );
+      }
     } catch (error) {
       console.error("Failed to save promotional banner:", error);
 
-      setError(
-        error.response?.data?.message ||
-          "Unable to save promotional banner. Please try again.",
-      );
+      if (isMounted.current) {
+        setError(
+          error.response?.data?.message ||
+            error.message ||
+            "Unable to save promotional banner. Please try again.",
+        );
+      }
     } finally {
-      setSaving(false);
+      if (isMounted.current) {
+        setSaving(false);
+      }
     }
   };
 
   // Activate or deactivate a banner.
   const handleToggleStatus = async (banner) => {
+    if (saving || processingId !== null) return;
+
     try {
       setError("");
       setSuccess("");
+
+      setProcessingId(banner.id);
 
       const updatedBanner = {
         title: banner.title,
@@ -283,20 +439,35 @@ function AdminPromotionsBanners() {
 
       await updatePromotionBanner(banner.id, updatedBanner);
 
-      setSuccess(
-        `Banner ${updatedBanner.isActive ? "activated" : "deactivated"} successfully.`,
-      );
+      const refreshed = await fetchBanners();
 
-      await fetchBanners();
+      if (isMounted.current) {
+        setSuccess(
+          refreshed
+            ? `Banner ${updatedBanner.isActive ? "activated" : "deactivated"} successfully.`
+            : "Banner status was updated, but the list could not refresh.",
+        );
+      }
     } catch (error) {
       console.error("Failed to update banner status:", error);
 
-      setError("Unable to update banner status.");
+      if (isMounted.current) {
+        setError(
+          error.response?.data?.message ||
+            "Unable to update banner status.",
+        );
+      }
+    } finally {
+      if (isMounted.current) {
+        setProcessingId(null);
+      }
     }
   };
 
   // Delete a promotional banner.
   const handleDelete = async (id) => {
+    if (saving || processingId !== null) return;
+
     const confirmed = window.confirm(
       "Are you sure you want to delete this promotional banner?",
     );
@@ -307,19 +478,37 @@ function AdminPromotionsBanners() {
       setError("");
       setSuccess("");
 
+      setProcessingId(id);
+
       await deletePromotionBanner(id);
 
+      // Reset the form if the deleted banner was being edited.
       if (editingId === id) {
         resetForm();
       }
 
-      await fetchBanners();
+      const refreshed = await fetchBanners();
 
-      setSuccess("Promotional banner deleted successfully.");
+      if (isMounted.current) {
+        setSuccess(
+          refreshed
+            ? "Promotional banner deleted successfully."
+            : "Promotional banner deleted, but the list could not refresh.",
+        );
+      }
     } catch (error) {
       console.error("Failed to delete banner:", error);
 
-      setError("Unable to delete promotional banner.");
+      if (isMounted.current) {
+        setError(
+          error.response?.data?.message ||
+            "Unable to delete promotional banner.",
+        );
+      }
+    } finally {
+      if (isMounted.current) {
+        setProcessingId(null);
+      }
     }
   };
 
@@ -356,8 +545,9 @@ function AdminPromotionsBanners() {
               type="text"
               value={formData.title}
               onChange={handleChange}
-              maxLength="100"
+              maxLength={100}
               required
+              disabled={saving}
               placeholder="Example: Summer Mega Sale"
             />
           </div>
@@ -371,8 +561,9 @@ function AdminPromotionsBanners() {
               name="description"
               value={formData.description}
               onChange={handleChange}
-              maxLength="500"
-              rows="3"
+              maxLength={500}
+              rows={3}
+              disabled={saving}
               placeholder="Enter your promotional description..."
             />
           </div>
@@ -384,12 +575,16 @@ function AdminPromotionsBanners() {
             </label>
 
             <input
+              ref={desktopInputRef}
               id="desktopImage"
               type="file"
-              accept="image/*"
+              accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
               onChange={handleDesktopImageChange}
               required={!editingId}
+              disabled={saving}
             />
+
+            <small>JPG, PNG, or WebP. Maximum file size: 5MB.</small>
 
             {desktopPreview && (
               <div className="promotion-image-preview">
@@ -408,12 +603,16 @@ function AdminPromotionsBanners() {
             <label htmlFor="mobileImage">Mobile Promotional Image *</label>
 
             <input
+              ref={mobileInputRef}
               id="mobileImage"
               type="file"
-              accept="image/*"
+              accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
               onChange={handleMobileImageChange}
               required={!editingId}
+              disabled={saving}
             />
+
+            <small>JPG, PNG, or WebP. Maximum file size: 5MB.</small>
 
             {mobilePreview && (
               <div className="promotion-image-preview">
@@ -437,7 +636,8 @@ function AdminPromotionsBanners() {
               type="text"
               value={formData.buttonText}
               onChange={handleChange}
-              maxLength="50"
+              maxLength={50}
+              disabled={saving}
               placeholder="Shop Now"
             />
           </div>
@@ -452,12 +652,14 @@ function AdminPromotionsBanners() {
               type="text"
               value={formData.buttonLink}
               onChange={handleChange}
-              maxLength="500"
+              maxLength={500}
+              disabled={saving}
               placeholder="/products"
             />
 
             <small>
-              Examples: /products, /categories or /products?category=Electronics
+              Examples: /products, /categories or
+              /products?category=Electronics
             </small>
           </div>
 
@@ -471,9 +673,11 @@ function AdminPromotionsBanners() {
               type="number"
               min="1"
               max="100"
+              step="1"
               value={formData.displayOrder}
               onChange={handleChange}
               required
+              disabled={saving}
             />
           </div>
 
@@ -485,6 +689,7 @@ function AdminPromotionsBanners() {
               type="checkbox"
               checked={formData.isActive}
               onChange={handleChange}
+              disabled={saving}
             />
 
             <label htmlFor="isActive">
@@ -493,15 +698,23 @@ function AdminPromotionsBanners() {
           </div>
 
           {/* Success and error messages */}
-          {error && <p className="promotion-error">{error}</p>}
+          {error && (
+            <p className="promotion-error" role="alert">
+              {error}
+            </p>
+          )}
 
-          {success && <p className="promotion-success">{success}</p>}
+          {success && (
+            <p className="promotion-success" role="status">
+              {success}
+            </p>
+          )}
 
           {/* Form buttons */}
           <div className="promotion-form-actions">
             <button
               type="submit"
-              disabled={saving}
+              disabled={saving || processingId !== null}
               className="promotion-save-button"
             >
               {saving
@@ -518,6 +731,7 @@ function AdminPromotionsBanners() {
                   resetForm();
                   setSuccess("");
                 }}
+                disabled={saving || processingId !== null}
                 className="promotion-cancel-button"
               >
                 Cancel Editing
@@ -532,7 +746,7 @@ function AdminPromotionsBanners() {
         <h2>Existing Promotional Banners</h2>
 
         {loading ? (
-          <p>Loading promotional banners...</p>
+          <p role="status">Loading promotional banners...</p>
         ) : banners.length === 0 ? (
           <p>No promotional banners have been created yet.</p>
         ) : (
@@ -540,11 +754,11 @@ function AdminPromotionsBanners() {
             <table className="promotion-table">
               <thead>
                 <tr>
-                  <th>Banner</th>
-                  <th>Title</th>
-                  <th>Order</th>
-                  <th>Status</th>
-                  <th>Actions</th>
+                  <th scope="col">Banner</th>
+                  <th scope="col">Title</th>
+                  <th scope="col">Order</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Actions</th>
                 </tr>
               </thead>
 
@@ -554,8 +768,9 @@ function AdminPromotionsBanners() {
                     <td>
                       <img
                         src={banner.desktopImageUrl}
-                        alt={banner.title}
+                        alt={`${banner.title || "Promotional"} banner`}
                         className="promotion-table-image"
+                        loading="lazy"
                       />
                     </td>
 
@@ -580,6 +795,7 @@ function AdminPromotionsBanners() {
                         <button
                           type="button"
                           onClick={() => handleEdit(banner)}
+                          disabled={saving || processingId !== null}
                         >
                           Edit
                         </button>
@@ -587,13 +803,19 @@ function AdminPromotionsBanners() {
                         <button
                           type="button"
                           onClick={() => handleToggleStatus(banner)}
+                          disabled={saving || processingId !== null}
                         >
-                          {banner.isActive ? "Deactivate" : "Activate"}
+                          {processingId === banner.id
+                            ? "Processing..."
+                            : banner.isActive
+                              ? "Deactivate"
+                              : "Activate"}
                         </button>
 
                         <button
                           type="button"
                           onClick={() => handleDelete(banner.id)}
+                          disabled={saving || processingId !== null}
                         >
                           Delete
                         </button>

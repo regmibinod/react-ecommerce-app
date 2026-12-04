@@ -1,9 +1,20 @@
-/* Main dashboard layout */
+/* ==============================
+   Main Dashboard Layout
+============================== */
+
 .admin-dashboard {
+  width: 100%;
   max-width: 1400px;
+  box-sizing: border-box;
   margin: 0 auto;
   padding: 40px 24px 70px;
   color: #1e293b;
+}
+
+.admin-dashboard *,
+.admin-dashboard *::before,
+.admin-dashboard *::after {
+  box-sizing: border-box;
 }
 
 /* Dashboard heading */
@@ -16,6 +27,7 @@
 }
 
 .admin-eyebrow {
+  display: inline-block;
   margin-bottom: 8px;
   color: #64748b;
   font-size: 13px;
@@ -25,28 +37,48 @@
 }
 
 .admin-dashboard-header h1 {
-  margin: 0;
+  margin: 0 0 8px;
   font-size: 32px;
   font-weight: 800;
+  overflow-wrap: anywhere;
+}
+
+.admin-dashboard-header p {
+  margin: 0;
+  color: #64748b;
+  font-size: 14px;
+  line-height: 1.6;
 }
 
 .dashboard-refresh-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
   padding: 11px 20px;
   border: none;
   border-radius: 8px;
   background: #2563eb;
-  color: white;
+  color: #ffffff;
   font-size: 14px;
   font-weight: 600;
   cursor: pointer;
   transition: background 0.2s ease;
 }
 
-.dashboard-refresh-button:hover {
+.dashboard-refresh-button:hover:not(:disabled) {
   background: #1d4ed8;
 }
 
-/* Dashboard sections */
+.dashboard-refresh-button:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+/* ==============================
+   Dashboard Sections
+============================== */
+
 .dashboard-section {
   margin-bottom: 35px;
 }
@@ -56,12 +88,22 @@
 }
 
 .dashboard-section-heading h2 {
-  margin: 0;
+  margin: 0 0 6px;
   font-size: 21px;
   font-weight: 700;
 }
 
-/* Statistics cards */
+.dashboard-section-heading p {
+  margin: 0;
+  color: #64748b;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+/* ==============================
+   Statistics Cards
+============================== */
+
 .dashboard-stats {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
@@ -70,26 +112,40 @@
 
 .stat-card {
   position: relative;
+  min-width: 0;
   padding: 22px;
   overflow: hidden;
   border: 1px solid #e2e8f0;
   border-radius: 12px;
   background: #ffffff;
   box-shadow: 0 3px 12px rgba(15, 23, 42, 0.04);
+  transition: box-shadow 0.2s ease, transform 0.2s ease;
+}
+
+.stat-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 7px 18px rgba(15, 23, 42, 0.08);
+}
+
+.stat-card h3 {
+  margin: 0 0 10px;
+  color: #0f172a;
+  font-size: 14px;
+  font-weight: 600;
 }
 
 .stat-card p {
   margin: 0 0 12px;
   color: #64748b;
-  font-size: 14px;
-  font-weight: 600;
+  font-size: 25px;
+  font-weight: 800;
+  overflow-wrap: anywhere;
 }
 
-.stat-card h3 {
-  margin: 0;
-  color: #0f172a;
-  font-size: 27px;
-  font-weight: 800;
+.stat-card > span {
+  color: #94a3b8;
+  font-size: 12px;
+  line-height: 1.5;
 }
 
 .stat-card-icon {
@@ -133,8 +189,12 @@
   border-top: 4px solid #ef4444;
 }
 
-/* Revenue breakdown */
+/* ==============================
+   Revenue Breakdown
+============================== */
+
 .revenue-breakdown {
+  margin-bottom: 35px;
   padding: 25px;
   border: 1px solid #e2e8f0;
   border-radius: 12px;
@@ -143,7 +203,7 @@
 
 .revenue-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 20px;
 }
 
@@ -151,6 +211,7 @@
   display: flex;
   align-items: center;
   gap: 14px;
+  min-width: 0;
   padding: 18px;
   border-radius: 10px;
   background: #f8fafc;
@@ -176,20 +237,31 @@
   background: #16a34a;
 }
 
-.revenue-card p {
-  margin: 0 0 6px;
-  color: #64748b;
-  font-size: 13px;
+.revenue-card div {
+  min-width: 0;
 }
 
 .revenue-card h3 {
-  margin: 0;
+  margin: 0 0 6px;
   color: #0f172a;
-  font-size: 20px;
+  font-size: 14px;
+  font-weight: 650;
 }
 
-/* Recent orders */
+.revenue-card p {
+  margin: 0;
+  color: #64748b;
+  font-size: 20px;
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+
+/* ==============================
+   Recent Orders
+============================== */
+
 .recent-orders {
+  min-width: 0;
   overflow: hidden;
   border: 1px solid #e2e8f0;
   border-radius: 12px;
@@ -206,11 +278,19 @@
 }
 
 .recent-orders-header h2 {
-  margin: 0;
+  margin: 0 0 6px;
   font-size: 20px;
 }
 
+.recent-orders-header p {
+  margin: 0;
+  color: #64748b;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
 .view-all-orders {
+  flex-shrink: 0;
   color: #2563eb;
   font-size: 14px;
   font-weight: 600;
@@ -221,13 +301,16 @@
   text-decoration: underline;
 }
 
+/* Responsive table container */
 .recent-orders-table-wrapper {
   width: 100%;
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
 .recent-orders table {
   width: 100%;
+  min-width: 750px;
   border-collapse: collapse;
   white-space: nowrap;
 }
@@ -246,6 +329,10 @@
   font-size: 12px;
   font-weight: 700;
   text-transform: uppercase;
+}
+
+.recent-orders tbody tr {
+  transition: background 0.2s ease;
 }
 
 .recent-orders tbody tr:hover {
@@ -267,7 +354,10 @@
   font-weight: 700;
 }
 
-/* Order status badges */
+/* ==============================
+   Order Status Badges
+============================== */
+
 .status {
   display: inline-block;
   padding: 6px 11px;
@@ -308,28 +398,56 @@
   text-decoration: underline;
 }
 
-/* Empty state */
+/* ==============================
+   Empty and Error States
+============================== */
+
 .dashboard-empty-state {
   padding: 45px 20px;
   color: #64748b;
   text-align: center;
 }
 
-/* Manage orders button */
+.dashboard-empty-state h3 {
+  margin: 10px 0;
+  color: #1e293b;
+  font-size: 18px;
+}
+
+.dashboard-empty-state p {
+  margin: 0 0 15px;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.dashboard-empty-state > span {
+  font-size: 30px;
+}
+
+/* ==============================
+   Management Navigation
+============================== */
+
 .manage-orders-footer {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
+  gap: 12px;
   margin-top: 20px;
+  padding: 0 22px 22px;
 }
 
 .manage-orders-button {
-  display: inline-block;
-  padding: 12px 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px 18px;
   border-radius: 8px;
   background: #0f172a;
   color: #ffffff;
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 600;
+  text-align: center;
   text-decoration: none;
   transition: background 0.2s ease;
 }
@@ -338,18 +456,41 @@
   background: #334155;
 }
 
-/* Tablet layout */
-@media (max-width: 900px) {
+/* ==============================
+   Keyboard Accessibility
+============================== */
+
+.admin-dashboard a:focus-visible,
+.admin-dashboard button:focus-visible {
+  outline: 3px solid #93c5fd;
+  outline-offset: 3px;
+}
+
+/* ==============================
+   Tablet Layout
+============================== */
+
+@media (max-width: 1000px) {
   .dashboard-stats {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
   .revenue-grid {
     grid-template-columns: 1fr;
+    gap: 12px;
   }
 }
 
-/* Mobile layout */
+@media (max-width: 900px) {
+  .dashboard-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* ==============================
+   Mobile Layout
+============================== */
+
 @media (max-width: 600px) {
   .admin-dashboard {
     padding: 25px 15px 45px;
@@ -358,19 +499,38 @@
   .admin-dashboard-header {
     align-items: flex-start;
     flex-direction: column;
+    gap: 18px;
   }
 
   .admin-dashboard-header h1 {
     font-size: 26px;
   }
 
+  .dashboard-refresh-button {
+    width: 100%;
+  }
+
   .dashboard-stats {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+
+  .stat-card {
+    padding: 19px;
+  }
+
+  .revenue-breakdown {
+    padding: 18px;
+  }
+
+  .revenue-card {
+    padding: 15px;
   }
 
   .recent-orders-header {
     align-items: flex-start;
     flex-direction: column;
+    padding: 18px;
   }
 
   .recent-orders th,
@@ -379,11 +539,59 @@
   }
 
   .manage-orders-footer {
-    justify-content: stretch;
+    flex-direction: column;
+    padding: 0 15px 18px;
   }
 
   .manage-orders-button {
     width: 100%;
-    text-align: center;
+  }
+}
+
+/* ==============================
+   Very Small Mobile
+============================== */
+
+@media (max-width: 360px) {
+  .admin-dashboard {
+    padding-right: 10px;
+    padding-left: 10px;
+  }
+
+  .admin-dashboard-header h1 {
+    font-size: 23px;
+  }
+
+  .stat-card p {
+    font-size: 22px;
+  }
+
+  .revenue-card p {
+    font-size: 18px;
+  }
+
+  .revenue-breakdown {
+    padding: 14px;
+  }
+
+  .recent-orders-header h2 {
+    font-size: 18px;
+  }
+}
+
+/* ==============================
+   Reduced Motion
+============================== */
+
+@media (prefers-reduced-motion: reduce) {
+  .stat-card,
+  .recent-orders tbody tr,
+  .dashboard-refresh-button,
+  .manage-orders-button {
+    transition: none;
+  }
+
+  .stat-card:hover {
+    transform: none;
   }
 }

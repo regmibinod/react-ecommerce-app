@@ -7,9 +7,28 @@ function Cart() {
   const { cart, removeFromCart, increaseQuantity, decreaseQuantity } =
     useContext(CartContext);
 
+  // Ensure the cart is always treated as an array.
+  const cartItems = Array.isArray(cart) ? cart : [];
+
+  // Safely convert product prices and quantities into numbers.
+  const getPrice = (item) => {
+    const price = Number(item.price);
+    return Number.isFinite(price) && price >= 0 ? price : 0;
+  };
+
+  const getQuantity = (item) => {
+    const quantity = Number(item.quantity);
+    return Number.isInteger(quantity) && quantity > 0 ? quantity : 1;
+  };
+
   // Calculate the total price of all products in the cart.
-  const totalPrice = cart.reduce((acc, item) => {
-    return acc + item.price * item.quantity;
+  const totalPrice = cartItems.reduce((total, item) => {
+    return total + getPrice(item) * getQuantity(item);
+  }, 0);
+
+  // Calculate the total number of individual products.
+  const totalItems = cartItems.reduce((total, item) => {
+    return total + getQuantity(item);
   }, 0);
 
   // Format prices consistently in New Zealand dollars.
@@ -17,13 +36,15 @@ function Cart() {
     new Intl.NumberFormat("en-NZ", {
       style: "currency",
       currency: "NZD",
-    }).format(price);
+    }).format(Number.isFinite(price) ? price : 0);
 
   // Display an empty-cart message when there are no products.
-  if (cart.length === 0) {
+  if (cartItems.length === 0) {
     return (
       <div className="cart-empty">
-        <div className="empty-cart-icon">🛒</div>
+        <div className="empty-cart-icon" aria-hidden="true">
+          🛒
+        </div>
 
         <h1>Your Shopping Cart Is Empty</h1>
 
@@ -45,9 +66,9 @@ function Cart() {
       <div className="cart-heading">
         <div>
           <h1>Your Shopping Cart</h1>
+
           <p>
-            {cart.reduce((total, item) => total + item.quantity, 0)} items
-            in your cart
+            {totalItems} {totalItems === 1 ? "item" : "items"} in your cart
           </p>
         </div>
 
@@ -59,59 +80,76 @@ function Cart() {
       <div className="cart-layout">
         {/* Shopping cart products */}
         <div className="cart-items">
-          {cart.map((item) => (
-            <div className="cart-item" key={item.id}>
-              <div className="cart-product-image">
-                <img src={item.image} alt={item.title} />
-              </div>
+          {cartItems.map((item) => {
+            const price = getPrice(item);
+            const quantity = getQuantity(item);
+            const itemSubtotal = price * quantity;
 
-              <div className="cart-item-details">
-                <h3>{item.title}</h3>
+            return (
+              <div className="cart-item" key={item.id}>
+                {/* Product image */}
+                <div className="cart-product-image">
+                  {item.image && (
+                    <img
+                      src={item.image}
+                      alt={item.title || "Shopping cart product"}
+                      onError={(event) => {
+                        // Hide the image if its URL is unavailable.
+                        event.currentTarget.style.display = "none";
+                      }}
+                    />
+                  )}
+                </div>
 
-                <p className="cart-item-price">
-                  {formatPrice(item.price)}
-                </p>
+                {/* Product information and quantity controls */}
+                <div className="cart-item-details">
+                  <h3>{item.title || "Product"}</h3>
 
-                {/* Product quantity controls */}
-                <div className="cart-quantity-control">
+                  <p className="cart-item-price">
+                    {formatPrice(price)}
+                  </p>
+
+                  {/* Product quantity controls */}
+                  <div className="cart-quantity-control">
+                    <button
+                      type="button"
+                      onClick={() => decreaseQuantity(item.id)}
+                      disabled={quantity <= 1}
+                      aria-label={`Decrease quantity of ${item.title || "product"}`}
+                    >
+                      −
+                    </button>
+
+                    <span aria-live="polite">{quantity}</span>
+
+                    <button
+                      type="button"
+                      onClick={() => increaseQuantity(item.id)}
+                      aria-label={`Increase quantity of ${item.title || "product"}`}
+                    >
+                      +
+                    </button>
+                  </div>
+
+                  {/* Remove product from cart */}
                   <button
                     type="button"
-                    onClick={() => decreaseQuantity(item.id)}
-                    disabled={item.quantity <= 1}
-                    aria-label={`Decrease quantity of ${item.title}`}
+                    className="remove-item-btn"
+                    onClick={() => removeFromCart(item.id)}
+                    aria-label={`Remove ${item.title || "product"} from cart`}
                   >
-                    −
-                  </button>
-
-                  <span aria-live="polite">{item.quantity}</span>
-
-                  <button
-                    type="button"
-                    onClick={() => increaseQuantity(item.id)}
-                    aria-label={`Increase quantity of ${item.title}`}
-                  >
-                    +
+                    Remove
                   </button>
                 </div>
 
-                <button
-                  type="button"
-                  className="remove-item-btn"
-                  onClick={() => removeFromCart(item.id)}
-                >
-                  Remove
-                </button>
+                {/* Individual product subtotal */}
+                <div className="cart-item-subtotal">
+                  <span>Subtotal</span>
+                  <strong>{formatPrice(itemSubtotal)}</strong>
+                </div>
               </div>
-
-              {/* Individual product subtotal */}
-              <div className="cart-item-subtotal">
-                <span>Subtotal</span>
-                <strong>
-                  {formatPrice(item.price * item.quantity)}
-                </strong>
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
 
         {/* Order summary */}

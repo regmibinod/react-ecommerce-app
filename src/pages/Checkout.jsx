@@ -9,6 +9,7 @@ import { CartContext } from "../context/CartContex";
 import { createOrder } from "../services/orderApi";
 
 function Checkout() {
+  // Store the customer's contact and shipping information.
   const [customer, setCustomer] = useState({
     fullName: "",
     email: "",
@@ -37,6 +38,35 @@ function Checkout() {
       ...prevCustomer,
       [name]: value,
     }));
+
+    // Clear the previous error when the customer updates information.
+    if (error) {
+      setError("");
+    }
+  };
+
+  // Extract a useful error message from the backend response.
+  const getErrorMessage = (error) => {
+    const responseData = error.response?.data;
+
+    // ASP.NET Core validation errors can be returned in an errors object.
+    if (responseData?.errors) {
+      const validationMessages = Object.values(responseData.errors)
+        .flat()
+        .filter(Boolean);
+
+      if (validationMessages.length > 0) {
+        return validationMessages.join(" ");
+      }
+    }
+
+    return (
+      responseData?.message ||
+      responseData?.detail ||
+      responseData?.title ||
+      error.message ||
+      "Unable to place your order. Please try again."
+    );
   };
 
   // Validate the form and submit the order to the backend.
@@ -51,8 +81,49 @@ function Checkout() {
     setError("");
 
     // Prevent customers from placing an order with an empty cart.
-    if (cart.length === 0) {
+    if (!Array.isArray(cart) || cart.length === 0) {
       setError("Your cart is empty. Please add products before checkout.");
+      return;
+    }
+
+    // Check that every cart item contains a valid product ID and quantity.
+    const invalidCartItem = cart.some((item) => {
+      const productId = Number(item.id);
+      const quantity = Number(item.quantity);
+
+      return (
+        !Number.isInteger(productId) ||
+        productId <= 0 ||
+        !Number.isInteger(quantity) ||
+        quantity <= 0
+      );
+    });
+
+    if (invalidCartItem) {
+      setError(
+        "Your cart contains an invalid product or quantity. Please review your cart."
+      );
+      return;
+    }
+
+    // Remove unnecessary spaces from customer information.
+    const cleanedCustomer = {
+      fullName: customer.fullName.trim(),
+      email: customer.email.trim(),
+      phone: customer.phone.trim(),
+      address: customer.address.trim(),
+      city: customer.city.trim(),
+      postcode: customer.postcode.trim(),
+      country: customer.country.trim(),
+    };
+
+    // Prevent whitespace-only values from being submitted.
+    const missingInformation = Object.values(cleanedCustomer).some(
+      (value) => !value
+    );
+
+    if (missingInformation) {
+      setError("Please complete all customer and shipping information.");
       return;
     }
 
@@ -61,13 +132,7 @@ function Checkout() {
     try {
       // Prepare the order data expected by the backend CreateOrderDto.
       const orderData = {
-        fullName: customer.fullName,
-        email: customer.email,
-        phone: customer.phone,
-        address: customer.address,
-        city: customer.city,
-        postcode: customer.postcode,
-        country: customer.country,
+        ...cleanedCustomer,
 
         // Send only product IDs and quantities.
         // The backend retrieves prices and validates stock from SQL Server.
@@ -88,16 +153,8 @@ function Checkout() {
         state: { order },
       });
     } catch (error) {
-      // Extract a useful error message from the backend response.
-      const responseData = error.response?.data;
-
-      const errorMessage =
-        responseData?.message ||
-        responseData?.title ||
-        error.message ||
-        "Unable to place your order. Please try again.";
-
-      setError(errorMessage);
+      // Display a useful error returned by the backend.
+      setError(getErrorMessage(error));
     } finally {
       // Re-enable the Place Order button.
       setIsSubmitting(false);
@@ -105,7 +162,7 @@ function Checkout() {
   };
 
   // Redirect customers to the products page if their cart is empty.
-  if (cart.length === 0) {
+  if (!cart || cart.length === 0) {
     return (
       <div className="checkout-empty">
         <div className="checkout-empty-icon">🛒</div>
@@ -131,7 +188,7 @@ function Checkout() {
         Complete your information below to place your order.
       </p>
 
-      {/* Display checkout errors when stock validation or saving fails. */}
+      {/* Display checkout errors when validation or order saving fails. */}
       {error && (
         <div className="checkout-error" role="alert">
           {error}
@@ -155,6 +212,7 @@ function Checkout() {
               placeholder="Enter your full name"
               autoComplete="name"
               required
+              disabled={isSubmitting}
             />
           </div>
 
@@ -170,6 +228,7 @@ function Checkout() {
               placeholder="Enter your email address"
               autoComplete="email"
               required
+              disabled={isSubmitting}
             />
           </div>
 
@@ -185,6 +244,7 @@ function Checkout() {
               placeholder="Enter your phone number"
               autoComplete="tel"
               required
+              disabled={isSubmitting}
             />
           </div>
         </section>
@@ -205,6 +265,7 @@ function Checkout() {
               placeholder="Enter your street address"
               autoComplete="street-address"
               required
+              disabled={isSubmitting}
             />
           </div>
 
@@ -220,6 +281,7 @@ function Checkout() {
               placeholder="Enter your city"
               autoComplete="address-level2"
               required
+              disabled={isSubmitting}
             />
           </div>
 
@@ -235,6 +297,7 @@ function Checkout() {
               placeholder="Enter your postcode"
               autoComplete="postal-code"
               required
+              disabled={isSubmitting}
             />
           </div>
 
@@ -251,6 +314,7 @@ function Checkout() {
               list="country-list"
               autoComplete="country-name"
               required
+              disabled={isSubmitting}
             />
 
             <datalist id="country-list">
@@ -261,6 +325,7 @@ function Checkout() {
           </div>
         </section>
 
+        {/* Submit the order to the backend. */}
         <button
           type="submit"
           className="checkout-submit-button"
