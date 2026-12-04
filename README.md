@@ -142,6 +142,9 @@ The application uses a client-server architecture.
 ### Product Details Page
 ![BinodShopZone Product Details](product-details.png)
 
+### Shopping Cart
+![BinodShopZone Shopping Cart](shopping-cart.png)
+
 ---
 
 ## 🎯 Project Objectives
