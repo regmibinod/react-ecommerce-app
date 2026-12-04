@@ -133,11 +133,14 @@ The application uses a client-server architecture.
 
 ## 📸 Screenshots
 
-## 📸 Screenshots
-
 ### Homepage
-
 ![BinodShopZone Homepage](homepage.png)
+
+### Products Page
+![BinodShopZone Products Page](products.png)
+
+### Product Details Page
+![BinodShopZone Product Details](product-details.png)
 
 ---
 
