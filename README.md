@@ -147,6 +147,10 @@ The application uses a client-server architecture.
 
 ### Checkout Page
 ![BinodShopZone Checkout](checkout.png)
+
+### Customer Order History
+![BinodShopZone Order History](order-history.png)
+
 ---
 
 ## 🎯 Project Objectives
