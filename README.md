@@ -151,6 +151,11 @@ The application uses a client-server architecture.
 ### Customer Order History
 ![BinodShopZone Order History](order-history.png)
 
+### Admin Dashboard
+![BinodShopZone Admin Dashboard](admin-dashboard.png)
+
+
+
 ---
 
 ## 🎯 Project Objectives
