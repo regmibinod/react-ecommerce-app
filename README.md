@@ -1,76 +1,173 @@
-# 🛒 ABShopZone – E-commerce Web Application
+# 🛍️ BinodShopZone – Full-Stack E-commerce Application
 
-A modern and responsive e-commerce web application built with React.js and JavaScript. This project demonstrates front-end development skills through product browsing, searching, shopping cart management, and checkout functionality.
+BinodShopZone is a full-stack e-commerce web application developed to demonstrate modern frontend and backend development skills.
 
-## 🚀 Features
+The application allows customers to browse products, manage shopping carts, place orders and track their purchases. It also includes an administration dashboard for managing products, categories, promotional banners and customer orders.
 
-- Browse products from an external API.
-- Search and filter products.
-- View product details.
-- Add products to the shopping cart.
-- Increase and decrease product quantities.
-- Remove products from the cart.
-- Calculate the total shopping cart price.
-- Checkout page.
-- Responsive user interface.
-- Navigation using React Router.
-
-## 🛠️ Technologies Used
-
-- React.js
-- JavaScript (ES6+)
-- HTML5
-- CSS3
-- React Router
-- React Context API
-- Vite
-- Fake Store API
-- Git and GitHub
-
-## 📸 Screenshots
-
-Screenshots of the application will be added here.
-
-## ⚙️ Installation and Setup
-
-Follow these steps to run the project locally.
-
-### 1. Clone the repository
-
-```bash
-git clone YOUR_GITHUB_REPOSITORY_URL
-```
-
-### 2. Navigate to the project directory
-
-```bash
-cd ABShopZone
-```
-
-### 3. Install dependencies
-
-```bash
-npm install
-```
-
-### 4. Start the development server
-
-```bash
-npm run dev
-```
-
-Open the local URL displayed in your terminal to view the application.
-
-## 🌐 Live Demo : https://react-ecommerce-fta9cpoox-binod13.vercel.app/
-
-## 👨‍💻 Author
-
-Binod Regmi
-
-GitHub: https://github.com/regmibinod
-
-LinkedIn: https://www.linkedin.com/in/binod-binod-484394170/
+🔗 **Live Application:** [Visit BinodShopZone](https://react-ecommerce-app-tau-liard.vercel.app/)
 
 ---
 
-Developed as a personal project to strengthen my React.js and front-end development skills.
+## 🚀 Key Features
+
+### 🛒 Customer Features
+- Customer registration and login.
+- Secure authentication using JWT.
+- Browse and search products.
+- Filter and sort products.
+- View individual product details.
+- Add, remove and update shopping cart items.
+- Add products to favourites.
+- Checkout and place orders.
+- View order history and order details.
+- Cancel eligible orders.
+- Manage customer profile information.
+
+### ⚙️ Admin Dashboard
+- Admin authentication.
+- Dashboard overview and order statistics.
+- Create, update and manage products.
+- Manage product categories.
+- Upload and manage product images.
+- Create and manage promotional banners.
+- View and manage customer orders.
+- Update order statuses.
+- Monitor order information and revenue.
+
+### 🔐 Backend & Database
+- ASP.NET Core Web API.
+- RESTful API architecture.
+- Entity Framework Core.
+- Microsoft SQL Server database.
+- Customer and admin authentication.
+- JWT-based authentication and authorization.
+- Persistent product, customer and order data.
+
+---
+
+## 🧰 Technologies Used
+
+### Frontend
+- React.js
+- JavaScript
+- HTML5
+- CSS3
+- React Router
+- Context API
+- Axios
+- Vite
+
+### Backend
+- C#
+- ASP.NET Core Web API
+- Entity Framework Core
+- REST APIs
+- JWT Authentication
+
+### Database & Storage
+- Microsoft SQL Server
+- Azure SQL Database
+- Cloudinary (image storage)
+
+### Development & Deployment
+- Git
+- GitHub
+- Visual Studio
+- Visual Studio Code
+- Postman
+- Vercel (frontend hosting)
+- Render (backend hosting)
+- Microsoft Azure
+
+---
+
+## 🏗️ Application Architecture
+
+The application uses a client-server architecture.
+
+```text
+┌─────────────────────────────┐
+│       React Frontend        │
+│                             │
+│  Customer Interface         │
+│  Admin Dashboard            │
+└──────────────┬──────────────┘
+               │
+               │ HTTP Requests
+               │ REST API
+               ▼
+┌─────────────────────────────┐
+│   ASP.NET Core Web API      │
+│                             │
+│  Authentication             │
+│  Product Management         │
+│  Order Management           │
+│  Category Management        │
+└──────────────┬──────────────┘
+               │
+               │ Entity Framework Core
+               ▼
+┌─────────────────────────────┐
+│      SQL Server Database    │
+│                             │
+│  Customers                  │
+│  Products                   │
+│  Categories                 │
+│  Orders                     │
+│  Order Items                │
+└─────────────────────────────┘
+```
+
+---
+
+## ☁️ Deployment
+
+| Component | Platform |
+|---|---|
+| Frontend | Vercel |
+| Backend API | Render |
+| Database | Azure SQL Database |
+| Product Images | Cloudinary |
+
+---
+
+## 📸 Screenshots
+
+## 📸 Screenshots
+
+### Homepage
+
+![BinodShopZone Homepage](homepage.png)
+
+---
+
+## 🎯 Project Objectives
+
+This project was developed to gain practical experience in full-stack software development and demonstrate the ability to build a complete web application.
+
+Key learning areas include:
+
+- Building responsive user interfaces with React.
+- Developing RESTful APIs using ASP.NET Core.
+- Implementing authentication and authorization.
+- Designing and working with relational databases.
+- Managing application state using React Context API.
+- Connecting frontend applications with backend APIs.
+- Implementing customer and administrator workflows.
+- Deploying frontend and backend applications to cloud platforms.
+- Using Git and GitHub for version control.
+
+---
+
+## 👨‍💻 Developer
+
+**Binod Regmi**
+
+Bachelor of Computer Science | Full-Stack Web Developer
+
+- GitHub: [regmibinod](https://github.com/regmibinod)
+- LinkedIn: [Binod Regmi](https://www.linkedin.com/in/binod-binod-484394170/)
+
+---
+
+⭐ If you find this project interesting, feel free to explore the repository!
